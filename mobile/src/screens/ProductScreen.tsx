@@ -80,6 +80,13 @@ export default function ProductScreen({ route, navigation }: Props) {
       <Text style={[styles.title, { color: t.ink }]}>{product.title}</Text>
       <Text style={[styles.body, { color: t.inkSoft }]}>{product.description || 'No description provided.'}</Text>
 
+      <View style={[styles.protection, { backgroundColor: t.protectedSoft }]}>
+        <Text style={[styles.protectionTitle, { color: t.protected }]}>Payment protection</Text>
+        <Text style={[styles.protectionBody, { color: t.inkSoft }]}>
+          Your payment stays protected under the order terms while you wait for delivery.
+        </Text>
+      </View>
+
       <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
         <View style={styles.priceRow}>
           <Text style={[styles.price, { color: t.ink }]}>{formatMoney(product.priceMinor, product.currency)}</Text>
@@ -136,6 +143,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 6 },
   body: { fontSize: 15, lineHeight: 21, marginBottom: 18 },
+  protection: { borderRadius: 12, padding: 14, marginBottom: 14 },
+  protectionTitle: { fontSize: 14, fontWeight: '700', marginBottom: 4 },
+  protectionBody: { fontSize: 13, lineHeight: 19 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 },
   price: { fontSize: 20, fontWeight: '600' },

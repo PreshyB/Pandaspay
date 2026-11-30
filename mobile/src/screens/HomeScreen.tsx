@@ -59,6 +59,22 @@ export default function HomeScreen({ navigation }: Props) {
         )}
       </View>
 
+      <View style={[styles.journeyCard, { backgroundColor: t.surface, borderColor: t.line }]}>
+        <Text style={[styles.cardTitle, { color: t.ink }]}>From product code to delivery</Text>
+        {[
+          'Review the product and choose your options.',
+          'Place your order with payment protection.',
+          'Follow delivery and get help from your order page.',
+        ].map((step, index) => (
+          <View key={step} style={styles.journeyStep}>
+            <View style={[styles.stepNumber, { backgroundColor: t.primarySoft }]}>
+              <Text style={{ color: t.primary, fontWeight: '700' }}>{index + 1}</Text>
+            </View>
+            <Text style={[styles.journeyText, { color: t.inkSoft }]}>{step}</Text>
+          </View>
+        ))}
+      </View>
+
       <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
         <Text style={[styles.cardTitle, { color: t.ink }]}>Already have a product code?</Text>
         <Text style={[styles.body, { color: t.inkSoft }]}>
@@ -103,6 +119,10 @@ const styles = StyleSheet.create({
   bannerButtonText: { fontWeight: '700', fontSize: 15 },
   signInButton: { borderWidth: 1, borderColor: '#C7C0E0', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   signInText: { color: 'white', fontWeight: '600', fontSize: 15 },
+  journeyCard: { borderWidth: 1, borderRadius: 16, padding: 18, marginBottom: 16 },
+  journeyStep: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 10 },
+  stepNumber: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  journeyText: { flex: 1, fontSize: 14, lineHeight: 20 },
   cardTitle: { fontSize: 18, fontWeight: '600', marginBottom: 6 },
   body: { fontSize: 15, lineHeight: 22, marginBottom: 14 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },
