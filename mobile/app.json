@@ -5,9 +5,6 @@
     "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "backgroundColor": "#F7F5FB"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.paytight.app"
