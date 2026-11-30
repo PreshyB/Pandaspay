@@ -9,6 +9,7 @@ import SellerDashboardScreen from './src/screens/SellerDashboardScreen';
 import SellerNewProductScreen from './src/screens/SellerNewProductScreen';
 import SellerApplyScreen from './src/screens/SellerApplyScreen';
 import SignInScreen from './src/screens/SignInScreen';
+import AccountDashboardScreen from './src/screens/AccountDashboardScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -19,6 +20,7 @@ export default function App() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} />
+        <Stack.Screen name="AccountDashboard" component={AccountDashboardScreen} />
         <Stack.Screen name="SellerApply" component={SellerApplyScreen} />
         <Stack.Screen name="Product" component={ProductScreen} />
         <Stack.Screen name="OrderStatus" component={OrderStatusScreen} />

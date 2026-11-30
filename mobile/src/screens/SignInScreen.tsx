@@ -10,9 +10,9 @@ import { useTokens } from '../theme/tokens';
 type Props = NativeStackScreenProps<RootStackParamList, 'SignIn'>;
 
 /** Email, then the 6-digit code we send. New people create their account first. */
-export default function SignInScreen({ navigation }: Props) {
+export default function SignInScreen({ navigation, route }: Props) {
   const t = useTokens();
-  const [mode, setMode] = useState<'signin' | 'create'>('signin');
+  const [mode, setMode] = useState<'signin' | 'create'>(route.params?.mode ?? 'signin');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -46,7 +46,7 @@ export default function SignInScreen({ navigation }: Props) {
     try {
       const { token } = await api.verifyCode(email, code.trim());
       await setToken(token);
-      navigation.goBack();
+      navigation.replace('AccountDashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That code is not right.');
     } finally {

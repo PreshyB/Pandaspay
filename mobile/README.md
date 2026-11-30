@@ -34,7 +34,7 @@ EXPO_PUBLIC_API_BASE_URL=http://192.168.1.23:3000
 
 ## What's here
 
-- **Sign in** with an email code (create an account first if you are new). While the backend runs without an email provider, the code is shown on screen in the test version.
+- **Account**: start on the landing banner, create an account or sign in with an email code, then see your name and buyer-by-default account dashboard. Apply to sell when you're ready; seller access is enabled after approval. While the backend runs without an email provider, the code is shown on screen in the test version.
 - **Buyer**: enter a product code → product screen (photo, choices such as size or colour) → buy now → order status with the order and payment-protection badges kept separate → confirm delivery or open a dispute.
 - **Seller**: apply to sell (an admin approves you on the web at `/admin/sellers`), then list products and accept, decline and ship orders.
 
