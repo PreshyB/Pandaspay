@@ -47,6 +47,10 @@ export class Payment {
   @Column({ default: 'NGN' })
   currency: string;
 
+  /** How the buyer chose to pay (BANK_TRANSFER, CARD, MOBILE_MONEY). Recorded for the provider and for support. */
+  @Column({ type: 'varchar', nullable: true })
+  paymentMethod?: string | null;
+
   /** Which licensed partner (provider) holds this payment under Model B. */
   @Column()
   providerName: string;

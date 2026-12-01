@@ -30,6 +30,39 @@ export class PayoutAccount {
   updatedAt: Date;
 }
 
+/**
+ * Where a buyer's refund should go if one is approved (box D of the wireflow). Just an instruction for
+ * the licensed partner, never a wallet. TODO: confirm the account name with the partner's name-enquiry
+ * API; until then `nameVerified` stays false and the apps say so.
+ */
+@Entity('refund_accounts')
+export class RefundAccount {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Index({ unique: true })
+  @Column({ type: 'varchar' })
+  userId: string;
+
+  @Column({ type: 'varchar' })
+  bankName: string;
+
+  @Column({ type: 'varchar' })
+  accountName: string;
+
+  @Column({ type: 'varchar' })
+  accountNumber: string;
+
+  @Column({ type: 'boolean', default: false })
+  nameVerified: boolean;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+
 export enum PayoutRequestStatus {
   REQUESTED = 'REQUESTED',
   APPROVED = 'APPROVED',

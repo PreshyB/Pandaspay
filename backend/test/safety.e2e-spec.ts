@@ -178,6 +178,19 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
     await api().patch(`/disputes/${opened.body.id}/resolve-buyer`).send({ resolvedById: 'admin', notes: 'Refund the buyer' }).expect(200);
   });
 
+  describe('payment method', () => {
+    it('records the payment method chosen at checkout and rejects unknown ones', async () => {
+      const seller = await newUser('methodseller');
+      await ds.getRepository(User).update(seller.id, { roles: [UserRole.BUYER, UserRole.SELLER] });
+      const buyer = await newUser('methodbuyer');
+      const product = await api().post('/products').send({ sellerId: seller.id, title: 'Pay me', priceMinor: '100000', stockQuantity: 5 }).expect(201);
+      const order = { buyerId: buyer.id, sellerId: seller.id, items: [{ productId: product.body.id, quantity: 1 }] };
+      const res = await api().post('/orders').send({ ...order, paymentMethod: 'MOBILE_MONEY' }).expect(201);
+      expect(res.body.payment.paymentMethod).toBe('MOBILE_MONEY');
+      await api().post('/orders').send({ ...order, paymentMethod: 'BITCOIN' }).expect(400);
+    });
+  });
+
   describe('product photos', () => {
     // A valid 1x1 PNG.
     const PNG = Buffer.from(
@@ -306,6 +319,42 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
       const v = await api().post('/auth/verify').send({ email, code: r.body.devCode }).expect(201);
       return v.body.token as string;
     }
+
+    it('lets a person save their own refund account, masks it, and keeps others out', async () => {
+      const me = await newUser('refundee');
+      const other = await newUser('nosy');
+      const myToken = await login(me.email);
+      const otherToken = await login(other.email);
+      const body = { bankName: 'Test Bank', accountName: 'Refund Person', accountNumber: '0123456789' };
+
+      await api().put(`/refund-account/${me.id}`).set('Authorization', `Bearer ${otherToken}`).send(body).expect(403);
+      const saved = await api().put(`/refund-account/${me.id}`).set('Authorization', `Bearer ${myToken}`).send(body).expect(200);
+      expect(saved.body.accountNumberMasked).toBe('••••6789');
+      expect(JSON.stringify(saved.body)).not.toContain('0123456789');
+      expect(saved.body.nameVerified).toBe(false);
+
+      await api().get(`/refund-account/${me.id}`).set('Authorization', `Bearer ${otherToken}`).expect(403);
+      const got = await api().get(`/refund-account/${me.id}`).set('Authorization', `Bearer ${myToken}`).expect(200);
+      expect(got.body.bankName).toBe('Test Bank');
+      await api().put(`/refund-account/${me.id}`).set('Authorization', `Bearer ${myToken}`).send({ ...body, accountNumber: '123' }).expect(400);
+    });
+
+    it('stores only the ID type and last 4 digits on a seller application', async () => {
+      const applicant = await newUser('kyc');
+      const token = await login(applicant.email);
+      await api()
+        .post('/sellers/apply')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ businessName: 'KYC Store', storeState: 'Lagos', idType: 'NIN', idLast4: '1234' })
+        .expect(201);
+      const row = await ds.getRepository(User).findOneByOrFail({ id: applicant.id });
+      expect(row.sellerApplication?.idType).toBe('NIN');
+      expect(row.sellerApplication?.idLast4).toBe('1234');
+
+      const bad = await newUser('kycbad');
+      const badToken = await login(bad.email);
+      await api().post('/sellers/apply').set('Authorization', `Bearer ${badToken}`).send({ businessName: 'Bad Store', storeState: 'Lagos', idType: 'NIN', idLast4: '12345678' }).expect(400);
+    });
 
     it('rejects requests with no token or a bad token', async () => {
       await api().get('/orders?buyerId=someone').expect(401);

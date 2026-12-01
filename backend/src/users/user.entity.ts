@@ -17,6 +17,9 @@ export interface SellerApplication {
   businessName: string;
   socialLink?: string;
   note?: string;
+  /** Identity step: only the type and last 4 digits are kept. The full number is never stored here. */
+  idType?: string;
+  idLast4?: string;
   submittedAt: string;
 }
 

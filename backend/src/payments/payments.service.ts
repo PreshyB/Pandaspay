@@ -25,6 +25,7 @@ export interface RecordPaymentAttemptInput {
   amountMinor: string;
   currency: string;
   buyerReference: string;
+  paymentMethod?: string;
 }
 
 @Injectable()
@@ -51,6 +52,7 @@ export class PaymentsService {
       amountMinor: input.amountMinor,
       currency: input.currency,
       providerName: this.provider.providerName,
+      paymentMethod: input.paymentMethod ?? null,
       attemptIdempotencyKey,
     });
     await this.payments.save(payment);

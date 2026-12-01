@@ -145,6 +145,7 @@ export class OrdersService {
         amountMinor: order.totalMinor,
         currency,
         buyerReference: dto.buyerId,
+        paymentMethod: dto.paymentMethod,
       });
       return { order, payment, paymentInstruction };
     } catch (err) {

@@ -32,6 +32,8 @@ export class SellersController {
       businessName,
       socialLink: body.socialLink?.trim() || undefined,
       note: body.note?.trim() || undefined,
+      idType: body.idType,
+      idLast4: body.idLast4,
       submittedAt: new Date().toISOString(),
     };
     user.sellerReviewNote = null;
