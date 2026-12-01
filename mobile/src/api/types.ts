@@ -86,3 +86,11 @@ export interface User {
   sellerStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   sellerReviewNote?: string | null;
 }
+
+export interface FundsSummary {
+  currency: string;
+  pendingSettlementMinor: string;
+  onHoldMinor: string;
+  eligibleMinor: string;
+  paidOutMinor: string;
+}

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { authHeaders } from '../lib/session';
-import type { CreateOrderResponse, Order, OrderWithPayment, Product, User } from './types';
+import type { CreateOrderResponse, FundsSummary, Order, OrderWithPayment, Product, User } from './types';
 
 /**
  * Where the backend is. On a real phone "localhost" is the phone itself, so the address is
@@ -58,6 +58,10 @@ async function request<T>(path: string, init?: RequestInit, fallback = 'Somethin
 }
 
 export const api = {
+  listProductsBySeller: (sellerId: string) => request<Product[]>(`/products?sellerId=${encodeURIComponent(sellerId)}`),
+
+  fundsSummary: (sellerId: string) => request<FundsSummary>(`/payouts/seller/${sellerId}/summary`),
+
   getProductBySlug: (slug: string) => request<Product>(`/products/${slug}`),
 
   createProduct: (input: {

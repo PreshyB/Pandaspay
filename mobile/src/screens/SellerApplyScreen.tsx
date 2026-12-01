@@ -50,7 +50,7 @@ export default function SellerApplyScreen({ navigation }: Props) {
             : `Your application was not approved.${user?.sellerReviewNote ? ` Reason: ${user.sellerReviewNote}` : ''}`}
       </Text>
       <View style={{ marginTop: 14 }}>
-        <Button title={sellerStatus === 'APPROVED' ? 'Go to dashboard' : 'Back'} onPress={() => navigation.navigate(sellerStatus === 'APPROVED' ? 'SellerDashboard' : 'Home')} />
+        <Button title={sellerStatus === 'APPROVED' ? 'Go to dashboard' : 'Back to dashboard'} onPress={() => navigation.navigate('Main')} />
       </View>
     </View>
   );
