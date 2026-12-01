@@ -17,8 +17,8 @@ import { PaymentProtectionStatus } from '../../common/enums/payment-protection-s
  *
  * Model B (Fund Custody & Settlement Model): the licensed partner holds
  * the money in its designated/collection account. This row never
- * represents Pandas Pay holding or owning funds — it is the operational
- * mirror of what happened at the partner, plus Pandas Pay's own
+ * represents PayTight holding or owning funds — it is the operational
+ * mirror of what happened at the partner, plus PayTight's own
  * protection-window / dispute / disposition bookkeeping.
  */
 @Entity('payments')
@@ -46,6 +46,10 @@ export class Payment {
 
   @Column({ default: 'NGN' })
   currency: string;
+
+  /** How the buyer chose to pay (BANK_TRANSFER, CARD, MOBILE_MONEY). Recorded for the provider and for support. */
+  @Column({ type: 'varchar', nullable: true })
+  paymentMethod?: string | null;
 
   /** Which licensed partner (provider) holds this payment under Model B. */
   @Column()
