@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { authHeaders } from '../lib/session';
-import type { CreateOrderResponse, DeliveryOption, DeliverySpeed, DeliveryZone, FundsSummary, PayoutAccountInfo, PayoutRequestRow, SellerDelivery, Order, OrderWithPayment, Product, User } from './types';
+import type { RefundAccountInfo, CreateOrderResponse, DeliveryOption, DeliverySpeed, DeliveryZone, FundsSummary, PayoutAccountInfo, PayoutRequestRow, SellerDelivery, Order, OrderWithPayment, Product, User } from './types';
 
 /**
  * Where the backend is. On a real phone "localhost" is the phone itself, so the address is
@@ -95,6 +95,10 @@ export const api = {
   myPayoutRequests: (sellerId: string) => request<PayoutRequestRow[]>(`/payouts/seller/${sellerId}/requests`),
   requestPayout: (sellerId: string) => request<PayoutRequestRow>(`/payouts/seller/${sellerId}/request`, { method: 'POST' }, 'Could not request a payout.'),
 
+  refundAccount: (userId: string) => request<RefundAccountInfo | null>(`/refund-account/${userId}`),
+  saveRefundAccount: (userId: string, body: { bankName: string; accountName: string; accountNumber: string }) =>
+    request<RefundAccountInfo>(`/refund-account/${userId}`, { method: 'PUT', body: JSON.stringify(body) }, 'Could not save the account.'),
+
   getProductBySlug: (slug: string) => request<Product>(`/products/${slug}`),
 
   createProduct: (input: {
@@ -114,7 +118,7 @@ export const api = {
   verifyCode: (email: string, code: string) =>
     request<{ token: string; user: User }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) }, 'That code is not right or has expired.'),
   getMe: () => request<User | null>('/auth/me'),
-  applyToSell: (input: { businessName: string; socialLink?: string; note?: string; storeState: string; storeCity?: string }) =>
+  applyToSell: (input: { businessName: string; socialLink?: string; note?: string; storeState: string; storeCity?: string; idType?: string; idLast4?: string }) =>
     request<User>('/sellers/apply', { method: 'POST', body: JSON.stringify(input) }, 'We could not send your application.'),
 
   getUser: (id: string) => request<User>(`/users/${id}`),
@@ -125,6 +129,7 @@ export const api = {
     items: { productId: string; quantity: number; variant?: Record<string, unknown> }[];
     deliveryOptionId?: string;
     deliveryAddress?: Record<string, unknown>;
+    paymentMethod?: 'BANK_TRANSFER' | 'CARD' | 'MOBILE_MONEY';
   }) => request<CreateOrderResponse>('/orders', { method: 'POST', body: JSON.stringify(input) }),
 
   getOrder: (id: string) => request<OrderWithPayment>(`/orders/${id}`),

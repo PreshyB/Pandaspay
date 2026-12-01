@@ -68,6 +68,7 @@ export interface Payment {
   currency: string;
   providerName: string;
   providerTransactionRef?: string;
+  paymentMethod?: string | null;
 }
 
 export type OrderWithPayment = Order & { payment: Payment };
@@ -85,6 +86,10 @@ export interface User {
   roles: string[];
   sellerStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   sellerReviewNote?: string | null;
+}
+
+export interface RefundAccountInfo extends PayoutAccountInfo {
+  nameVerified: boolean;
 }
 
 export type DeliveryZone = 'SAME_CITY' | 'WITHIN_STATE' | 'OUTSIDE_STATE';

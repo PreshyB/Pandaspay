@@ -7,6 +7,7 @@ import { api, imageUrl } from '../api/client';
 import type { Product } from '../api/types';
 import { formatMoney } from '../lib/money';
 import { useDevIdentity } from '../lib/useDevIdentity';
+import { PAY_METHODS, type PaymentMethod } from '../lib/payment';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Product'>;
 
@@ -20,6 +21,7 @@ export default function ProductScreen({ route, navigation }: Props) {
 
   const { user: buyer, loading: identityLoading } = useDevIdentity('buyer');
   const [variant, setVariant] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER');
 
   useEffect(() => {
     api
@@ -43,8 +45,9 @@ export default function ProductScreen({ route, navigation }: Props) {
         buyerId: buyer.id,
         sellerId: product.sellerId,
         items: [{ productId: product.id, quantity: Math.max(1, Number(quantity) || 1), variant: product.options?.length ? variant : undefined }],
+        paymentMethod: method,
       });
-      navigation.navigate('OrderStatus', { orderId: order.id });
+      navigation.navigate('Payment', { orderId: order.id });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place the order. Try again.');
     } finally {
@@ -117,6 +120,18 @@ export default function ProductScreen({ route, navigation }: Props) {
           </View>
         ))}
 
+        {buyer && (
+          <View style={{ marginBottom: 12 }}>
+            <Text style={[styles.label, { color: t.muted }]}>How would you like to pay?</Text>
+            {PAY_METHODS.map((m) => (
+              <TouchableOpacity key={m.id} onPress={() => setMethod(m.id)} style={[styles.method, { borderColor: method === m.id ? t.primary : t.lineStrong, backgroundColor: method === m.id ? t.primarySoft : 'transparent' }]}>
+                <Text style={{ color: t.ink, fontWeight: '600' }}>{m.label}</Text>
+                <Text style={{ color: t.muted, fontSize: 12 }}>{m.hint}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
 
         <TouchableOpacity
@@ -137,6 +152,7 @@ export default function ProductScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, paddingTop: 72 },
   scroll: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  method: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 8 },
   photo: { width: '100%', height: 240, borderRadius: 16, marginBottom: 16, backgroundColor: '#ddd' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },

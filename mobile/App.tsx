@@ -7,6 +7,8 @@ import { useAccount } from './src/lib/useDevIdentity';
 import { useTokens } from './src/theme/tokens';
 import MainScreen from './src/screens/MainScreen';
 import OrderStatusScreen from './src/screens/OrderStatusScreen';
+import PaymentScreen from './src/screens/PaymentScreen';
+import RefundAccountScreen from './src/screens/RefundAccountScreen';
 import ProductScreen from './src/screens/ProductScreen';
 import SellerApplyScreen from './src/screens/SellerApplyScreen';
 import SellerNewProductScreen from './src/screens/SellerNewProductScreen';
@@ -43,6 +45,7 @@ export default function App() {
             <Stack.Screen name="Main" component={MainScreen} />
             <Stack.Screen name="SellerApply" component={SellerApplyScreen} />
             <Stack.Screen name="SellerNewProduct" component={SellerNewProductScreen} />
+            <Stack.Screen name="RefundAccount" component={RefundAccountScreen} />
             <Stack.Screen name="SellerDelivery" component={SellerDeliveryScreen} />
             <Stack.Screen name="SellerPayouts" component={SellerPayoutsScreen} />
           </>
@@ -54,6 +57,7 @@ export default function App() {
         )}
         <Stack.Screen name="Product" component={ProductScreen} />
         <Stack.Screen name="OrderStatus" component={OrderStatusScreen} />
+        <Stack.Screen name="Payment" component={PaymentScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
