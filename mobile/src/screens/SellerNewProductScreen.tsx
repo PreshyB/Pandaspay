@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
 import { useDevIdentity } from '../lib/useDevIdentity';
@@ -46,6 +46,15 @@ export default function SellerNewProductScreen({ navigation }: Props) {
     }
   }
 
+  async function shareProductCode() {
+    if (!createdSlug) return;
+    try {
+      await Share.share({ message: `Find my product on PayTight using code ${createdSlug}.` });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open sharing.');
+    }
+  }
+
   if (loading) return null;
   if (!seller) {
     return (
@@ -83,9 +92,17 @@ export default function SellerNewProductScreen({ navigation }: Props) {
         </TouchableOpacity>
 
         {createdSlug && (
-          <Text style={{ color: t.ink, marginTop: 14 }}>
-            Product code: <Text style={[styles.mono, { color: t.primary }]}>{createdSlug}</Text>
-          </Text>
+          <View style={styles.createdProduct}>
+            <Text style={{ color: t.ink }}>
+              Product code: <Text style={[styles.mono, { color: t.primary }]}>{createdSlug}</Text>
+            </Text>
+            <TouchableOpacity
+              style={[styles.shareButton, { borderColor: t.lineStrong }]}
+              onPress={shareProductCode}
+            >
+              <Text style={{ color: t.primary, fontWeight: '600' }}>Share product code</Text>
+            </TouchableOpacity>
+          </View>
         )}
       </View>
     </ScrollView>
@@ -132,4 +149,6 @@ const styles = StyleSheet.create({
   button: { borderRadius: 10, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
   mono: { fontFamily: 'Courier', fontWeight: '600' },
+  createdProduct: { marginTop: 14, gap: 12 },
+  shareButton: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
 });

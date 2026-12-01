@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
-import type { OrderWithPayment } from '../api/types';
+import type { OrderStatus, OrderWithPayment } from '../api/types';
 import { StatusBadges } from '../components/StatusBadges';
 import { formatMoney } from '../lib/money';
 import { useDevIdentity } from '../lib/useDevIdentity';
@@ -64,7 +64,7 @@ export default function OrderStatusScreen({ route }: Props) {
   const canDispute = payment.protectionStatus === 'PROTECTED' || payment.protectionStatus === 'RELEASABLE';
 
   return (
-    <View style={[styles.container, { backgroundColor: t.paper }]}>
+    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container}>
       <Text style={[styles.title, { color: t.ink }]}>Order</Text>
       <Text style={[styles.mono, { color: t.muted }]}>{order.id}</Text>
 
@@ -75,6 +75,8 @@ export default function OrderStatusScreen({ route }: Props) {
         <Text style={{ color: t.muted, marginBottom: 16 }}>
           {order.items.length} item{order.items.length === 1 ? '' : 's'}
         </Text>
+
+        <DeliveryProgress status={order.status} />
 
         {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
 
@@ -149,17 +151,74 @@ export default function OrderStatusScreen({ route }: Props) {
           </Text>
         )}
       </View>
+    </ScrollView>
+  );
+}
+
+function DeliveryProgress({ status }: { status: OrderStatus }) {
+  const t = useTokens();
+  const currentStep =
+    status === 'PREPARING'
+      ? 1
+      : status === 'SHIPPED' || status === 'IN_TRANSIT' || status === 'DELIVERY_FAILED' || status === 'RETURNED'
+        ? 2
+        : status === 'DELIVERED'
+          ? 3
+          : 0;
+  const message =
+    status === 'CANCELLED'
+      ? 'This order was cancelled.'
+      : status === 'DELIVERY_FAILED'
+        ? 'Delivery could not be completed. Check back for an update.'
+        : status === 'RETURNED'
+          ? 'This order is being returned.'
+          : null;
+  const steps = ['Order placed', 'Preparing', 'Shipped', 'Delivered'];
+
+  return (
+    <View style={styles.progress}>
+      <Text style={[styles.progressTitle, { color: t.ink }]}>Delivery progress</Text>
+      {message && (
+        <Text style={[styles.progressMessage, { color: status === 'CANCELLED' ? t.alert : t.amber }]}>
+          {message}
+        </Text>
+      )}
+      {status !== 'CANCELLED' &&
+        steps.map((step, index) => {
+          const complete = index < currentStep || (status === 'DELIVERED' && index === currentStep);
+          const current = index === currentStep && !complete;
+          const color = complete ? t.protected : current ? t.primary : t.lineStrong;
+          return (
+            <View key={step} style={styles.progressStep}>
+              <View style={styles.progressRail}>
+                <View style={[styles.progressDot, { backgroundColor: color }]} />
+                {index < steps.length - 1 && <View style={[styles.progressLine, { backgroundColor: color }]} />}
+              </View>
+              <Text style={[styles.progressLabel, { color: complete || current ? t.ink : t.muted, fontWeight: current ? '700' : '500' }]}>
+                {step}
+              </Text>
+            </View>
+          );
+        })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, paddingTop: 72 },
+  container: { padding: 20, paddingTop: 72, paddingBottom: 48 },
   center: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 4 },
   mono: { fontSize: 12, marginBottom: 18, fontFamily: 'Courier' },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },
   price: { fontSize: 18, fontWeight: '600', marginTop: 16 },
+  progress: { backgroundColor: 'rgba(128,128,128,0.06)', borderRadius: 12, padding: 14, marginBottom: 18 },
+  progressTitle: { fontSize: 15, fontWeight: '700', marginBottom: 12 },
+  progressMessage: { fontSize: 13, lineHeight: 19, marginBottom: 10 },
+  progressStep: { flexDirection: 'row', minHeight: 34 },
+  progressRail: { width: 20, alignItems: 'center' },
+  progressDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
+  progressLine: { width: 2, flex: 1, marginTop: 2, marginBottom: -2 },
+  progressLabel: { fontSize: 13, marginLeft: 8, marginBottom: 11 },
   actions: { gap: 10 },
   button: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
   outline: { borderWidth: 1, backgroundColor: 'transparent' },
