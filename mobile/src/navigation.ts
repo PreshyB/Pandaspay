@@ -6,4 +6,6 @@ export type RootStackParamList = {
   OrderStatus: { orderId: string };
   SellerApply: undefined;
   SellerNewProduct: undefined;
+  SellerDelivery: undefined;
+  SellerPayouts: undefined;
 };

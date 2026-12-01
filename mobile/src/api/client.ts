@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { authHeaders } from '../lib/session';
-import type { CreateOrderResponse, FundsSummary, Order, OrderWithPayment, Product, User } from './types';
+import type { CreateOrderResponse, DeliveryOption, DeliverySpeed, DeliveryZone, FundsSummary, PayoutAccountInfo, PayoutRequestRow, SellerDelivery, Order, OrderWithPayment, Product, User } from './types';
 
 /**
  * Where the backend is. On a real phone "localhost" is the phone itself, so the address is
@@ -61,6 +61,39 @@ export const api = {
   listProductsBySeller: (sellerId: string) => request<Product[]>(`/products?sellerId=${encodeURIComponent(sellerId)}`),
 
   fundsSummary: (sellerId: string) => request<FundsSummary>(`/payouts/seller/${sellerId}/summary`),
+
+  // Photos. React Native uploads a file by its address on the phone ({ uri, name, type }).
+  uploadProductImage: async (productId: string, file: { uri: string; mimeType?: string }) => {
+    const form = new FormData();
+    const type = file.mimeType && /^image\/(jpeg|png|webp)$/.test(file.mimeType) ? file.mimeType : 'image/jpeg';
+    form.append('file', { uri: file.uri, name: `photo.${type.split('/')[1]}`, type } as unknown as Blob);
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/products/${productId}/images`, { method: 'POST', headers: { ...authHeaders() }, body: form });
+    } catch {
+      throw new Error(`Can't reach the PayTight server at ${API_BASE}.`);
+    }
+    if (!res.ok) throw await failure(res, res.status === 413 ? 'That photo is too large.' : 'Could not upload that photo.');
+    return (await res.json()) as { id: string };
+  },
+  deleteProductImage: (productId: string, imageId: string) => request<unknown>(`/products/${productId}/images/${imageId}`, { method: 'DELETE' }),
+  makeCoverImage: (productId: string, imageId: string) => request<unknown>(`/products/${productId}/images/${imageId}/cover`, { method: 'PATCH' }),
+
+  // Delivery
+  getSellerDelivery: (sellerId: string) => request<SellerDelivery>(`/delivery/seller/${sellerId}`),
+  setStoreLocation: (sellerId: string, storeState: string, storeCity?: string) =>
+    request<unknown>(`/delivery/seller/${sellerId}/location`, { method: 'PATCH', body: JSON.stringify({ storeState, storeCity }) }),
+  saveDeliveryOption: (input: { sellerId: string; zone: DeliveryZone; speed: DeliverySpeed; feeMinor: number; minHours: number; maxHours: number }) =>
+    request<DeliveryOption>('/delivery/options', { method: 'POST', body: JSON.stringify(input) }),
+  setDeliveryActive: (optionId: string, sellerId: string, isActive: boolean) =>
+    request<DeliveryOption>(`/delivery/options/${optionId}/active?sellerId=${sellerId}`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
+
+  // Payouts
+  payoutAccount: (sellerId: string) => request<PayoutAccountInfo | null>(`/payouts/seller/${sellerId}/account`),
+  savePayoutAccount: (sellerId: string, body: { bankName: string; accountName: string; accountNumber: string }) =>
+    request<PayoutAccountInfo>(`/payouts/seller/${sellerId}/account`, { method: 'PUT', body: JSON.stringify(body) }, 'Could not save the account.'),
+  myPayoutRequests: (sellerId: string) => request<PayoutRequestRow[]>(`/payouts/seller/${sellerId}/requests`),
+  requestPayout: (sellerId: string) => request<PayoutRequestRow>(`/payouts/seller/${sellerId}/request`, { method: 'POST' }, 'Could not request a payout.'),
 
   getProductBySlug: (slug: string) => request<Product>(`/products/${slug}`),
 

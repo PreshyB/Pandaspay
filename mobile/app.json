@@ -19,7 +19,14 @@
       "apiBaseUrl": ""
     },
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PayTight needs your photos so you can add pictures to your products.",
+          "cameraPermission": "PayTight needs the camera so you can photograph your products."
+        }
+      ]
     ]
   }
 }

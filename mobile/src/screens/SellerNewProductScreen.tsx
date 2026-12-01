@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
 import { useDevIdentity } from '../lib/useDevIdentity';
+import { pickPhotos, type PickedPhoto } from '../lib/photos';
+import { MAX_PHOTOS } from '../components/PhotoManager';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 
@@ -16,6 +18,8 @@ export default function SellerNewProductScreen({ navigation }: Props) {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +38,17 @@ export default function SellerNewProductScreen({ navigation }: Props) {
         priceMinor,
         stockQuantity: Number(stock),
       });
+      // Photos go up once the product exists, in the order chosen, so the first is the cover.
+      let failed = 0;
+      for (const p of photos) {
+        try {
+          await api.uploadProductImage(product.id, p);
+        } catch {
+          failed += 1;
+        }
+      }
+      setPhotoNote(failed ? `${failed} photo${failed === 1 ? '' : 's'} could not be uploaded. Add ${failed === 1 ? 'it' : 'them'} again from Products → Photos.` : null);
+      setPhotos([]);
       setCreatedSlug(product.slug);
       setTitle('');
       setDescription('');
@@ -43,6 +58,15 @@ export default function SellerNewProductScreen({ navigation }: Props) {
       setError(err instanceof Error ? err.message : 'Could not create the product.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function addPhotos(source: 'library' | 'camera') {
+    try {
+      const picked = await pickPhotos(MAX_PHOTOS - photos.length, source);
+      setPhotos((cur) => [...cur, ...picked].slice(0, MAX_PHOTOS));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open your photos.');
     }
   }
 
@@ -81,6 +105,26 @@ export default function SellerNewProductScreen({ navigation }: Props) {
         <Field label="Price (NGN)" value={price} onChangeText={setPrice} tokens={t} keyboardType="numeric" />
         <Field label="Stock" value={stock} onChangeText={setStock} tokens={t} keyboardType="numeric" />
 
+        <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Photos (the first is the cover)</Text>
+        <View style={styles.photoRow}>
+          {photos.map((p, i) => (
+            <TouchableOpacity key={p.uri} onPress={() => setPhotos((cur) => cur.filter((x) => x.uri !== p.uri))} accessibilityLabel={`Remove photo ${i + 1}`}>
+              <Image source={{ uri: p.uri }} style={styles.photo} />
+              <View style={styles.photoX}><Text style={{ color: '#fff', fontSize: 11 }}>✕</Text></View>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {photos.length < MAX_PHOTOS && (
+          <View style={styles.photoRow}>
+            <TouchableOpacity style={[styles.photoBtn, { borderColor: t.primary }]} onPress={() => addPhotos('library')}>
+              <Text style={{ color: t.primary, fontWeight: '600' }}>Choose photos</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.photoBtn, { borderColor: t.primary }]} onPress={() => addPhotos('camera')}>
+              <Text style={{ color: t.primary, fontWeight: '600' }}>Take a photo</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
 
         <TouchableOpacity
@@ -93,6 +137,7 @@ export default function SellerNewProductScreen({ navigation }: Props) {
 
         {createdSlug && (
           <View style={styles.createdProduct}>
+            {photoNote && <Text style={{ color: t.amber }}>{photoNote}</Text>}
             <Text style={{ color: t.ink }}>
               Product code: <Text style={[styles.mono, { color: t.primary }]}>{createdSlug}</Text>
             </Text>
@@ -149,6 +194,10 @@ const styles = StyleSheet.create({
   button: { borderRadius: 10, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
   mono: { fontFamily: 'Courier', fontWeight: '600' },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  photo: { width: 72, height: 72, borderRadius: 10 },
+  photoX: { position: 'absolute', top: 3, right: 3, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  photoBtn: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
   createdProduct: { marginTop: 14, gap: 12 },
   shareButton: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
 });

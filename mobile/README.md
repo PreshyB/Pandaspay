@@ -38,4 +38,8 @@ EXPO_PUBLIC_API_BASE_URL=http://192.168.1.23:3000
 - **Buyer**: enter a product code → product screen (photo, choices such as size or colour) → buy now → order status with the order and payment-protection badges kept separate → confirm delivery or open a dispute.
 - **Seller**: apply to sell (an admin approves you on the web at `/admin/sellers`), then list products and accept, decline and ship orders.
 
-Not in the app yet: product photo upload, delivery zones and fees, payouts, the cart and seller dashboard redesign. Those are on the web for now.
+Sellers can also do these on the phone: add photos to products (choose from the library or take a photo), set the store location and delivery zones, and view sales, add a bank account and request payouts.
+
+Not in the app yet: the cart (the app buys one product at a time), product choices such as size or colour when listing, and the admin screens (those stay on the website).
+
+After pulling an update that adds a package (photo picking uses `expo-image-picker`), run `npm install --legacy-peer-deps` and `npx expo install --fix` again, then `npx expo start -c`.

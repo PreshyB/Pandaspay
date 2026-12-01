@@ -6,6 +6,7 @@ import type { FundsSummary, Product, User } from '../api/types';
 import { BuyerOrders, isDisputed, needsAccept, needsShipping, SellerOrders, useOrders } from '../components/OrderLists';
 import { formatMoney } from '../lib/money';
 import { useAccount } from '../lib/useDevIdentity';
+import { PhotoManager } from '../components/PhotoManager';
 import type { RootStackParamList } from '../navigation';
 import { useTokens } from '../theme/tokens';
 
@@ -44,7 +45,7 @@ export default function MainScreen({ navigation }: Props) {
   const openOrder = (orderId: string) => navigation.navigate('OrderStatus', { orderId });
 
   let content: ReactNode;
-  if (current === 'overview' && sellerId) content = <SellerOverview user={user} sellerId={sellerId} orders={sellerOrders.orders ?? []} loaded={sellerOrders.orders !== null} go={setTab} onNew={() => navigation.navigate('SellerNewProduct')} />;
+  if (current === 'overview' && sellerId) content = <SellerOverview user={user} sellerId={sellerId} orders={sellerOrders.orders ?? []} loaded={sellerOrders.orders !== null} go={setTab} onNew={() => navigation.navigate('SellerNewProduct')} onDelivery={() => navigation.navigate('SellerDelivery')} onPayouts={() => navigation.navigate('SellerPayouts')} />;
   else if (current === 'sales' && sellerId) content = <SellerOrders sellerId={sellerId} orders={sellerOrders.orders} error={sellerOrders.error} refresh={sellerOrders.refresh} onOpen={openOrder} />;
   else if (current === 'products' && sellerId) content = <SellerProducts sellerId={sellerId} onNew={() => navigation.navigate('SellerNewProduct')} onOpen={(slug) => navigation.navigate('Product', { slug })} />;
   else if (current === 'orders') content = <BuyerOrders buyerId={user.id} onOpen={openOrder} />;
@@ -125,7 +126,9 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: 'lea
   );
 }
 
-function SellerOverview({ user, sellerId, orders, loaded, go, onNew }: {
+function SellerOverview({ user, sellerId, orders, loaded, go, onNew, onDelivery, onPayouts }: {
+  onDelivery: () => void;
+  onPayouts: () => void;
   user: User;
   sellerId: string;
   orders: import('../api/types').OrderWithPayment[];
@@ -174,7 +177,12 @@ function SellerOverview({ user, sellerId, orders, loaded, go, onNew }: {
       <TouchableOpacity style={[styles.btn, { backgroundColor: t.primarySoft }]} onPress={onNew}>
         <Text style={{ color: t.primary, fontWeight: '700' }}>+ List a product</Text>
       </TouchableOpacity>
-      <Text style={{ color: t.muted, fontSize: 12, marginTop: 12 }}>Delivery zones, payouts and bank details are managed on the PayTight website for now.</Text>
+      <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong, marginTop: 10 }]} onPress={onPayouts}>
+        <Text style={{ color: t.ink, fontWeight: '600' }}>Sales & payouts</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong, marginTop: 10 }]} onPress={onDelivery}>
+        <Text style={{ color: t.ink, fontWeight: '600' }}>Delivery and shipping</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -183,9 +191,11 @@ function SellerProducts({ sellerId, onNew, onOpen }: { sellerId: string; onNew: 
   const t = useTokens();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const [open, setOpen] = useState<string | null>(null);
+  const load = () => {
     api.listProductsBySeller(sellerId).then(setProducts).catch(() => setError('Could not load your products.'));
-  }, [sellerId]);
+  };
+  useEffect(load, [sellerId]);
 
   return (
     <View>
@@ -199,7 +209,8 @@ function SellerProducts({ sellerId, onNew, onOpen }: { sellerId: string; onNew: 
         const photo = [...(p.images ?? [])].sort((a, b) => a.position - b.position)[0];
         const stock = p.skus?.length ? p.skus.reduce((n, s) => n + s.stockQuantity, 0) : p.stockQuantity;
         return (
-          <TouchableOpacity key={p.id} style={[styles.card, styles.prodRow, { backgroundColor: t.surface, borderColor: t.line }]} onPress={() => onOpen(p.slug)}>
+          <View key={p.id} style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
+          <TouchableOpacity style={styles.prodRow} onPress={() => onOpen(p.slug)}>
             {photo ? <Image source={{ uri: imageUrl(photo.id) }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: t.primarySoft }]} />}
             <View style={{ flex: 1 }}>
               <Text style={{ color: t.ink, fontWeight: '600' }}>{p.title}</Text>
@@ -207,9 +218,13 @@ function SellerProducts({ sellerId, onNew, onOpen }: { sellerId: string; onNew: 
               <Text style={{ color: t.primary, fontFamily: 'Courier', fontSize: 12 }}>Code: {p.slug}</Text>
             </View>
           </TouchableOpacity>
+          <TouchableOpacity style={{ marginTop: 10 }} onPress={() => setOpen(open === p.id ? null : p.id)}>
+            <Text style={{ color: t.primary, fontWeight: '600' }}>{open === p.id ? 'Hide photos' : `Photos (${p.images?.length ?? 0})`}</Text>
+          </TouchableOpacity>
+          {open === p.id && <PhotoManager product={p} onChanged={load} />}
+          </View>
         );
       })}
-      <Text style={{ color: t.muted, fontSize: 12 }}>Photos are added on the website for now.</Text>
     </View>
   );
 }
