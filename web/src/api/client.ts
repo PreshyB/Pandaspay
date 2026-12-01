@@ -114,6 +114,7 @@ export const api = {
     items: { productId: string; quantity: number; variant?: Record<string, unknown> }[];
     deliveryOptionId?: string;
     deliveryAddress?: Record<string, unknown>;
+    paymentMethod?: 'BANK_TRANSFER' | 'CARD' | 'MOBILE_MONEY';
   }) => request<CreateOrderResponse>('/orders', { method: 'POST', body: JSON.stringify(input) }),
 
   getOrder: (id: string) => request<Order & { payment: Payment }>(`/orders/${id}`),

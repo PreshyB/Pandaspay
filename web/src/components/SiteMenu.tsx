@@ -75,6 +75,9 @@ export function SiteMenu() {
           <Link className="menu__item" to="/orders">
             My orders
           </Link>
+          <Link className="menu__item" to="/refund-account">
+            Refund account
+          </Link>
 
           <div className="menu__sep" />
           <p className="menu__group">Selling</p>

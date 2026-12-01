@@ -21,11 +21,18 @@ interface Address {
 
 const STEPS = ['Account', 'Delivery', 'Pay'];
 
+const PAY_METHODS: Array<{ id: 'BANK_TRANSFER' | 'CARD' | 'MOBILE_MONEY'; label: string; hint: string }> = [
+  { id: 'BANK_TRANSFER', label: 'Bank transfer', hint: 'Pay from your bank app or USSD' },
+  { id: 'MOBILE_MONEY', label: 'Mobile money', hint: 'OPay or PalmPay' },
+  { id: 'CARD', label: 'Card', hint: 'Visa, Mastercard or Verve' },
+];
+
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { user, loading } = useAccount();
   const [draftLoaded] = useState<CheckoutDraft | null>(() => loadDraft());
 
+  const [method, setMethod] = useState<'BANK_TRANSFER' | 'CARD' | 'MOBILE_MONEY'>('BANK_TRANSFER');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -110,10 +117,11 @@ export default function CheckoutPage() {
         items: draft0.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, variant: l.variant })),
         deliveryOptionId: chosen?.id,
         deliveryAddress: { ...address },
+        paymentMethod: method,
       });
       if (draft0.source === 'cart') removeLines(draft0.lines.map((l) => lineKey(l)));
       clearDraft();
-      navigate(`/orders/${order.id}`);
+      navigate(`/orders/${order.id}/pay`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place the order. Try again.');
     } finally {
@@ -264,6 +272,22 @@ export default function CheckoutPage() {
               </p>
             )}
 
+            <fieldset className="choices" style={{ margin: '1.25rem 0' }}>
+              <legend>How would you like to pay?</legend>
+              <div className="paymethods">
+                {PAY_METHODS.map((m) => (
+                  <label key={m.id} className={`paymethod${method === m.id ? ' paymethod--on' : ''}`}>
+                    <input type="radio" name="paymethod" checked={method === m.id} onChange={() => setMethod(m.id)} />
+                    <span>
+                      <strong>{m.label}</strong>
+                      <em>{m.hint}</em>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="field__hint">No wallet to fund: you pay for this order directly. Card payments aren't live yet in this test version.</p>
+            </fieldset>
+
             <div className="notice notice--protected">
               <strong>Payment Protected.</strong> After your payment is verified, PayTight holds it under its protection terms until
               delivery is confirmed. Protection has eligibility rules and doesn't guarantee every transaction.
@@ -276,7 +300,7 @@ export default function CheckoutPage() {
 
             {error && <p className="error">{error}</p>}
             <button className="btn btn--lg" onClick={pay} disabled={busy || !agree}>
-              {busy ? 'Placing order…' : 'Place order and pay'}
+              {busy ? 'Placing order…' : 'Pay securely'}
             </button>
           </div>
         )}

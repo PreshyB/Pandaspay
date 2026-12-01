@@ -100,6 +100,7 @@ export interface Payment {
   currency: string;
   providerName: string;
   providerTransactionRef?: string;
+  paymentMethod?: string | null;
 }
 
 export type DisputeStatus = 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED_SELLER' | 'RESOLVED_BUYER' | 'RESOLVED_SPLIT';

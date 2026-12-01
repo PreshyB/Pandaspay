@@ -4,10 +4,18 @@ import { applyToSell } from '../api/users';
 import { NIGERIAN_STATES } from '../lib/states';
 import { useAccount } from '../lib/account';
 
+const ID_TYPES: Array<[string, string]> = [
+  ['NIN', 'National ID number (NIN)'],
+  ['BVN', 'Bank verification number (BVN)'],
+  ['DRIVERS_LICENCE', "Driver's licence"],
+  ['INTERNATIONAL_PASSPORT', 'International passport'],
+  ['VOTERS_CARD', "Voter's card"],
+];
+
 const STEPS: Array<[string, string]> = [
   ['Tell us about your store', 'Your store name, where you sell, and where you ship from.'],
   ['PayTight reviews it', 'An admin checks your details before selling goes live.'],
-  ['Identity and payout checks', 'Required before real payouts. Not built yet in this test version.'],
+  ['Identity details', 'The type of ID you hold and its last 4 digits. Full ID and bank checks come before real payouts.'],
   ['List products and share links', 'Once approved, seller tools switch on for this same account.'],
 ];
 
@@ -18,6 +26,9 @@ export default function StartSellingPage() {
   const [note, setNote] = useState('');
   const [state, setState] = useState('');
   const [city, setCity] = useState('');
+  const [idType, setIdType] = useState('');
+  const [idLast4, setIdLast4] = useState('');
+  const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +53,7 @@ export default function StartSellingPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (step !== 2) return; // Enter on an earlier step must not send the application
     setBusy(true);
     setError(null);
     try {
@@ -51,6 +63,8 @@ export default function StartSellingPage() {
         note: note.trim() || undefined,
         storeState: state,
         storeCity: city.trim() || undefined,
+        idType,
+        idLast4,
         userId: user!.id,
       });
       refresh();
@@ -121,44 +135,116 @@ export default function StartSellingPage() {
             <strong>Your last application wasn't approved.</strong> {user.sellerReviewNote} You can update your details and apply again.
           </div>
         )}
-        <div className="field">
-          <label htmlFor="ss-name">Store or business name</label>
-          <input id="ss-name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="ss-social">
-            Instagram, WhatsApp or other page <span className="field__hint">(optional)</span>
-          </label>
-          <input id="ss-social" value={socialLink} onChange={(e) => setSocialLink(e.target.value)} placeholder="@yourstore or a link" />
-        </div>
-        <div className="field">
-          <label htmlFor="ss-state">State you ship from</label>
-          <select id="ss-state" value={state} onChange={(e) => setState(e.target.value)} required>
-            <option value="">Choose a state</option>
-            {NIGERIAN_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="ss-city">
-            City or town <span className="field__hint">(optional)</span>
-          </label>
-          <input id="ss-city" value={city} onChange={(e) => setCity(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="ss-note">
-            What do you sell? <span className="field__hint">(optional)</span>
-          </label>
-          <textarea id="ss-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-        </div>
-        {error && <p className="error">{error}</p>}
-        <button className="btn btn--lg btn--block" type="submit" disabled={busy || !businessName.trim() || !state}>
-          {busy ? 'Sending…' : 'Send application'}
-        </button>
-        <p className="gs__fine">Test version: no ID or payout details are collected yet.</p>
+        <ol className="stepper" aria-label="Application steps">
+          {['Business', 'Identity', 'Review'].map((label, i) => (
+            <li key={label} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} aria-current={i === step ? 'step' : undefined}>
+              <span className="stepper__n">{i < step ? '✓' : i + 1}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+
+        {step === 0 && (
+          <>
+            <div className="field">
+              <label htmlFor="ss-name">Store or business name</label>
+              <input id="ss-name" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="ss-social">
+                Instagram, WhatsApp or other page <span className="field__hint">(optional)</span>
+              </label>
+              <input id="ss-social" value={socialLink} onChange={(e) => setSocialLink(e.target.value)} placeholder="@yourstore or a link" />
+            </div>
+            <div className="field">
+              <label htmlFor="ss-state">State you ship from</label>
+              <select id="ss-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <option value="">Choose a state</option>
+                {NIGERIAN_STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ss-city">
+                City or town <span className="field__hint">(optional)</span>
+              </label>
+              <input id="ss-city" value={city} onChange={(e) => setCity(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="ss-note">
+                What do you sell? <span className="field__hint">(optional)</span>
+              </label>
+              <textarea id="ss-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            <button className="btn btn--lg btn--block" type="button" disabled={businessName.trim().length < 2 || !state} onClick={() => setStep(1)}>
+              Continue
+            </button>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <p className="muted">We ask who is behind the store. Only the type and the last 4 digits are kept. Never type the full number here.</p>
+            <div className="field">
+              <label htmlFor="ss-idtype">ID you hold</label>
+              <select id="ss-idtype" value={idType} onChange={(e) => setIdType(e.target.value)}>
+                <option value="">Choose one</option>
+                {ID_TYPES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ss-id4">Last 4 digits of that ID</label>
+              <input id="ss-id4" inputMode="numeric" maxLength={4} value={idLast4} onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, ''))} />
+            </div>
+            <div className="row">
+              <button className="btn btn--outline" type="button" onClick={() => setStep(0)}>
+                Back
+              </button>
+              <button className="btn" type="button" disabled={!idType || idLast4.length !== 4} onClick={() => setStep(2)}>
+                Continue
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h2>Check your details</h2>
+            <dl className="review">
+              <dt>Store</dt>
+              <dd>{businessName.trim()}</dd>
+              <dt>Ships from</dt>
+              <dd>{[city.trim(), state].filter(Boolean).join(', ')}</dd>
+              {socialLink.trim() && (
+                <>
+                  <dt>Page</dt>
+                  <dd>{socialLink.trim()}</dd>
+                </>
+              )}
+              <dt>Identity</dt>
+              <dd>
+                {ID_TYPES.find(([v]) => v === idType)?.[1]} ending {idLast4}
+              </dd>
+            </dl>
+            {error && <p className="error">{error}</p>}
+            <div className="row">
+              <button className="btn btn--outline" type="button" disabled={busy} onClick={() => setStep(1)}>
+                Back
+              </button>
+              <button className="btn btn--lg" type="submit" disabled={busy}>
+                {busy ? 'Sending…' : 'Send application'}
+              </button>
+            </div>
+            <p className="gs__fine">Test version: IDs and bank accounts aren't checked with a provider yet. You add your payout bank account after approval, under Sales & payouts.</p>
+          </>
+        )}
       </form>
     </div>
   );

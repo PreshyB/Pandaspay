@@ -51,6 +51,12 @@ export default function AdminSellersPage() {
         <section key={u.id} className="panel" style={{ marginBottom: '1rem' }}>
           <h2>{u.sellerApplication?.businessName ?? u.fullName}</h2>
           <p className="muted">
+            Identity step:{' '}
+            {u.sellerApplication?.idType
+              ? `${u.sellerApplication.idType.replace(/_/g, ' ').toLowerCase()} ending ${u.sellerApplication.idLast4 ?? '????'} (not checked with an ID provider yet)`
+              : 'not provided'}
+          </p>
+          <p className="muted">
             {u.fullName} · {u.email}
             {u.storeState && (
               <>

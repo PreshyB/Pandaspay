@@ -4,6 +4,8 @@ export interface SellerApplication {
   businessName: string;
   socialLink?: string;
   note?: string;
+  idType?: string;
+  idLast4?: string;
   submittedAt: string;
 }
 
@@ -82,6 +84,8 @@ export async function applyToSell(input: {
   note?: string;
   storeState: string;
   storeCity?: string;
+  idType?: string;
+  idLast4?: string;
   userId?: string;
 }): Promise<User> {
   const res = await fetch(`${BASE}/sellers/apply`, {
@@ -150,6 +154,16 @@ async function call<T>(path: string, init: RequestInit | undefined, fallback: st
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }
+
+export interface RefundAccountInfo extends PayoutAccountInfo {
+  nameVerified: boolean;
+}
+
+export const refundAccountApi = {
+  get: (userId: string) => call<RefundAccountInfo | null>(`/refund-account/${userId}`, undefined, 'Could not load your refund account.'),
+  save: (userId: string, body: { bankName: string; accountName: string; accountNumber: string }) =>
+    call<RefundAccountInfo>(`/refund-account/${userId}`, { method: 'PUT', body: JSON.stringify(body) }, 'Could not save the account.'),
+};
 
 export const payoutsApi = {
   summary: (sellerId: string) => call<FundsSummary>(`/payouts/seller/${sellerId}/summary`, undefined, 'Could not load your sales.'),

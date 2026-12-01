@@ -9,6 +9,8 @@ import HomePage from './pages/HomePage';
 import MyOrdersPage from './pages/MyOrdersPage';
 import ProductPage from './pages/ProductPage';
 import OrderStatusPage from './pages/OrderStatusPage';
+import PaymentPage from './pages/PaymentPage';
+import RefundAccountPage from './pages/RefundAccountPage';
 import SellerLayout from './pages/SellerLayout';
 import SellerOverviewPage from './pages/SellerOverviewPage';
 import SellerOrdersPage from './pages/SellerOrdersPage';
@@ -85,6 +87,8 @@ export default function App() {
           <Route path="/admin/disputes" element={<AdminDisputesPage />} />
           <Route path="/admin/disputes/:disputeId" element={<AdminDisputePage />} />
           <Route path="/orders/:orderId" element={<OrderStatusPage />} />
+          <Route path="/orders/:orderId/pay" element={<PaymentPage />} />
+          <Route path="/refund-account" element={<RefundAccountPage />} />
           <Route path="/admin/reconciliation" element={<AdminReconciliationPage />} />
           <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
           <Route path="/seller" element={<SellerLayout />}>
