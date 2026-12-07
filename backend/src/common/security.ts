@@ -21,3 +21,13 @@ export function corsOrigins(): string[] | boolean {
   if (list.length) return list;
   return process.env.NODE_ENV !== 'production';
 }
+
+/**
+ * The mock payment provider accepts any webhook with no signature, so anyone could mark an order as paid.
+ * It is therefore switched off in production. Set ALLOW_MOCK_PAYMENTS=true only on a private test server
+ * (a staging copy with no real customers). Nothing is removed: in dev and tests it works as before.
+ */
+export function mockPaymentsAllowed(): boolean {
+  if (process.env.NODE_ENV !== 'production') return true;
+  return process.env.ALLOW_MOCK_PAYMENTS === 'true';
+}

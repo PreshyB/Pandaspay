@@ -1,4 +1,4 @@
-import { corsOrigins, securityHeaders } from './security';
+import { corsOrigins, mockPaymentsAllowed, securityHeaders } from './security';
 
 describe('security helpers', () => {
   const env = { ...process.env };
@@ -26,6 +26,17 @@ describe('security helpers', () => {
     expect(run()).toBeUndefined();
     process.env.NODE_ENV = 'production';
     expect(run()).toContain('max-age');
+  });
+
+  it('mock payment confirmations are refused in production unless explicitly allowed', () => {
+    delete process.env.ALLOW_MOCK_PAYMENTS;
+    process.env.NODE_ENV = 'development';
+    expect(mockPaymentsAllowed()).toBe(true);
+    process.env.NODE_ENV = 'production';
+    expect(mockPaymentsAllowed()).toBe(false);
+    process.env.ALLOW_MOCK_PAYMENTS = 'true';
+    expect(mockPaymentsAllowed()).toBe(true);
+    delete process.env.ALLOW_MOCK_PAYMENTS;
   });
 
   it('CORS: open in dev, closed in production unless origins are listed', () => {

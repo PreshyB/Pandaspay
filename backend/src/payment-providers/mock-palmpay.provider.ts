@@ -8,6 +8,7 @@ import {
   RefundInstruction,
   SettlementInstructionResult,
 } from './payment-provider.interface';
+import { mockPaymentsAllowed } from '../common/security';
 
 /**
  * Stand-in for PalmPay while their marketplace/platform API documentation
@@ -61,8 +62,8 @@ export class MockPalmPayProvider implements PaymentProviderService {
   }
 
   verifyWebhookSignature(_rawBody: Buffer | string, _headers: Record<string, string>): boolean {
-    // Mock accepts everything. The real PalmPayProvider MUST verify an
-    // HMAC/signature header here before any webhook payload is trusted.
-    return true;
+    // Mock accepts everything in dev and tests, which is exactly why it is refused in production (see
+    // mockPaymentsAllowed). The real PalmPayProvider MUST verify an HMAC/signature header here instead.
+    return mockPaymentsAllowed();
   }
 }
