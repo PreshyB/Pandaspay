@@ -3,7 +3,7 @@ import { feeOnRelease } from '../common/fees';
 import { destinationSnapshot, refundDestinationFor } from '../payments/refund-destination';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { Dispute, DisputeStatus } from './entities/dispute.entity';
+import { Dispute, DisputeStatus, PendingDecision } from './entities/dispute.entity';
 import { PaymentsService } from '../payments/payments.service';
 import { DispositionLockService } from '../payments/disposition-lock.service';
 import { FinancialTransactionType } from '../payments/financial-transaction.entity';
@@ -25,6 +25,12 @@ export interface ResolveSplitInput {
   refundMinor: string;
   sellerPayoutDestination: Record<string, unknown>;
 }
+
+/** Refunds above this amount (minor units) need a second, different admin. Default N100,000. */
+export const refundSecondApprovalLimit = () => {
+  const raw = process.env.REFUND_SECOND_APPROVAL_MINOR;
+  return /^\d+$/.test(raw ?? '') ? BigInt(raw as string) : BigInt(10_000_000);
+};
 
 @Injectable()
 export class DisputesService {
@@ -117,6 +123,77 @@ export class DisputesService {
       .andWhere('status IN (:...open)', { open: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW] })
       .execute();
     if (!r.affected) throw new ConflictException(`Dispute ${disputeId} was already decided.`);
+  }
+
+  /**
+   * An admin decides a refund (full or split). Small refunds go through straight away. Above the limit the
+   * decision is parked for a second, different admin; nothing is sent to the partner until that second person approves.
+   */
+  async decideRefund(
+    disputeId: string,
+    by: string,
+    decision: { kind: 'BUYER' | 'SPLIT'; split?: ResolveSplitInput; notes?: string },
+  ): Promise<{ dispute: Dispute; needsSecondApprover: boolean }> {
+    const dispute = await this.disputes.findOneByOrFail({ id: disputeId });
+    this.assertOpen(dispute);
+    if (dispute.pendingDecision) throw new ConflictException('A decision is already waiting for a second approver.');
+    const payment = await this.dataSource.getRepository(Payment).findOneByOrFail({ id: dispute.paymentId });
+    const refund = decision.kind === 'BUYER' ? BigInt(payment.amountMinor) : BigInt(decision.split!.refundMinor);
+
+    if (refund <= refundSecondApprovalLimit()) {
+      const done =
+        decision.kind === 'BUYER'
+          ? await this.resolveInBuyersFavor(disputeId, by, decision.notes)
+          : await this.resolveAsSplit(disputeId, by, decision.split!, decision.notes);
+      return { dispute: done, needsSecondApprover: false };
+    }
+
+    const pending: PendingDecision = {
+      kind: decision.kind,
+      releaseMinor: decision.split?.releaseMinor,
+      refundMinor: refund.toString(),
+      sellerPayoutDestination: decision.split?.sellerPayoutDestination,
+      notes: decision.notes,
+      proposedById: by,
+      proposedAt: new Date().toISOString(),
+    };
+    // Only one proposal can be parked: the write only lands if nothing is waiting and the dispute is still open.
+    const r = await this.disputes
+      .createQueryBuilder()
+      .update(Dispute)
+      .set({ pendingDecision: pending })
+      .where('id = :id AND "pendingDecision" IS NULL', { id: disputeId })
+      .andWhere('status IN (:...open)', { open: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW] })
+      .execute();
+    if (!r.affected) throw new ConflictException('This dispute was just decided or already has a decision waiting.');
+    return { dispute: await this.disputes.findOneByOrFail({ id: disputeId }), needsSecondApprover: true };
+  }
+
+  /** The second admin approves the parked refund. It must be someone other than the person who proposed it. */
+  async approvePending(disputeId: string, by: string): Promise<{ dispute: Dispute; proposedById: string; kind: string }> {
+    const dispute = await this.disputes.findOneByOrFail({ id: disputeId });
+    const pending = dispute.pendingDecision;
+    if (!pending) throw new BadRequestException('There is no refund waiting for approval on this dispute.');
+    if (pending.proposedById === by) throw new ForbiddenException('A different admin must approve this refund. You proposed it.');
+    const done =
+      pending.kind === 'BUYER'
+        ? await this.resolveInBuyersFavor(disputeId, by, pending.notes)
+        : await this.resolveAsSplit(
+            disputeId,
+            by,
+            { releaseMinor: pending.releaseMinor!, refundMinor: pending.refundMinor, sellerPayoutDestination: pending.sellerPayoutDestination ?? {} },
+            pending.notes,
+          );
+    await this.disputes.update({ id: disputeId }, { pendingDecision: null });
+    return { dispute: done, proposedById: pending.proposedById, kind: pending.kind };
+  }
+
+  /** Either admin can turn the parked refund down; the dispute goes back to being open for a new decision. */
+  async rejectPending(disputeId: string): Promise<Dispute> {
+    const dispute = await this.disputes.findOneByOrFail({ id: disputeId });
+    if (!dispute.pendingDecision) throw new BadRequestException('There is no refund waiting for approval on this dispute.');
+    await this.disputes.update({ id: disputeId }, { pendingDecision: null });
+    return this.disputes.findOneByOrFail({ id: disputeId });
   }
 
   /** DISPUTED -> RELEASABLE. Re-enters the normal release path (spec §3.2). Guarded so it cannot race a refund decision. */

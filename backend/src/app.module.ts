@@ -19,6 +19,7 @@ import { DisputesModule } from './disputes/disputes.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { PayoutsModule } from './payouts/payouts.module';
 import { SettlementModule } from './settlement/settlement.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SettlementModule } from './settlement/settlement.module';
     WebhooksModule,
     PayoutsModule,
     SettlementModule,
+    AdminModule,
   ],
   providers: [
     // Validation lives here (not only in main.ts) so the e2e tests exercise the same rules as production.

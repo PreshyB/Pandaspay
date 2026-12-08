@@ -264,6 +264,100 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
     });
   });
 
+  describe('admin: second approver, webhooks, audit and overview', () => {
+    afterEach(() => {
+      delete process.env.REFUND_SECOND_APPROVAL_MINOR;
+    });
+
+    it('a refund above the limit waits for a different admin; nothing moves until then', async () => {
+      process.env.REFUND_SECOND_APPROVAL_MINOR = '100000'; // N1,000 for the test; the payment is N5,000
+      const { buyer, paymentId } = await protectedPayment();
+      const opened = await api().post('/disputes').send({ paymentId, openedById: buyer.id, reason: 'Not delivered' }).expect(201);
+      const id: string = opened.body.id;
+
+      const proposed = await api().patch(`/disputes/${id}/resolve-buyer`).send({ resolvedById: 'admin-a', notes: 'full refund' }).expect(200);
+      expect(proposed.body.pendingDecision).toMatchObject({ kind: 'BUYER', proposedById: 'admin-a' });
+      expect(await status(paymentId)).toBe(S.DISPUTED); // nothing moved
+      expect(await settlements(paymentId)).toHaveLength(0);
+      // A second proposal on the same dispute is refused while one is waiting.
+      await api().patch(`/disputes/${id}/resolve-buyer`).send({ resolvedById: 'admin-c' }).expect(409);
+
+      await api().patch(`/disputes/${id}/approve-refund`).send({ resolvedById: 'admin-a' }).expect(403); // cannot approve your own
+      expect(await status(paymentId)).toBe(S.DISPUTED);
+      await api().patch(`/disputes/${id}/approve-refund`).send({ resolvedById: 'admin-b' }).expect(200);
+      expect(await status(paymentId)).toBe(S.REFUND_APPROVED);
+      expect((await settlements(paymentId)).filter((x) => x.kind === 'REFUND')).toHaveLength(1);
+      await api().patch(`/disputes/${id}/approve-refund`).send({ resolvedById: 'admin-b' }).expect(400); // nothing waiting any more
+
+      const audit = await api().get('/admin/audit').query({ action: 'REFUND_SECOND_APPROVED' }).expect(200);
+      expect((audit.body as Array<{ targetId: string; actorId: string }>).some((a) => a.targetId === id && a.actorId === 'admin-b')).toBe(true);
+    });
+
+    it('a parked split can be turned down, and a small refund still goes straight through', async () => {
+      process.env.REFUND_SECOND_APPROVAL_MINOR = '100000';
+      const { buyer, paymentId } = await protectedPayment();
+      const opened = await api().post('/disputes').send({ paymentId, openedById: buyer.id, reason: 'Damaged' }).expect(201);
+      const id: string = opened.body.id;
+      const split = { resolvedById: 'admin-a', releaseMinor: '300000', refundMinor: '200000', sellerPayoutDestination: {} };
+      const parked = await api().patch(`/disputes/${id}/resolve-split`).send(split).expect(200);
+      expect(parked.body.pendingDecision).toMatchObject({ kind: 'SPLIT', refundMinor: '200000' });
+      const rejected = await api().patch(`/disputes/${id}/reject-refund`).send({ resolvedById: 'admin-b', notes: 'too generous' }).expect(200);
+      expect(rejected.body.pendingDecision).toBeNull();
+      expect(await status(paymentId)).toBe(S.DISPUTED);
+
+      // A refund at or under the limit does not need a second person.
+      await api().patch(`/disputes/${id}/resolve-split`).send({ ...split, releaseMinor: '450000', refundMinor: '50000' }).expect(200);
+      expect(await status(paymentId)).toBe(S.PARTIALLY_RESOLVED);
+    });
+
+    it('a webhook that failed is kept with its error, listed for admins, and applied when replayed', async () => {
+      const { paymentId } = await protectedPayment();
+      const eventId = `evt-refund-${stamp()}`;
+      // The refund was never approved, so applying "refund.executed" fails.
+      const bad = await api().post('/webhooks/palmpay').send({ eventId, eventType: 'refund.executed', paymentId });
+      expect(bad.status).toBeGreaterThanOrEqual(400);
+
+      const failed = await api().get('/admin/webhooks').expect(200);
+      const row = (failed.body as Array<{ id: string; providerEventRef: string; lastError?: string; attempts: number; processed: boolean }>).find(
+        (e) => e.providerEventRef === eventId,
+      );
+      expect(row).toBeDefined();
+      expect(row!.processed).toBe(false);
+      expect(row!.lastError).toBeTruthy();
+      expect(row!.attempts).toBe(1);
+
+      // Now the refund is approved; replaying applies the same stored event and does not create a second one.
+      await payments.approveRefundForCancellation(paymentId, 'BUYER', 'test');
+      const replayed = await api().post(`/admin/webhooks/${row!.id}/replay`).expect(201);
+      expect(replayed.body.processed).toBe(true);
+      expect(await status(paymentId)).toBe(S.REFUNDED);
+      // Replaying an applied event is a safe no-op.
+      await api().post(`/admin/webhooks/${row!.id}/replay`).expect(201);
+      const still = await api().get('/admin/webhooks').query({ view: 'all' }).expect(200);
+      expect((still.body as Array<{ providerEventRef: string }>).filter((e) => e.providerEventRef === eventId)).toHaveLength(1);
+    });
+
+    it('a failed delivery that the provider retries is applied instead of being ignored', async () => {
+      const { paymentId } = await protectedPayment();
+      const eventId = `evt-retry-${stamp()}`;
+      const body = { eventId, eventType: 'refund.executed', paymentId };
+      expect((await api().post('/webhooks/palmpay').send(body)).status).toBeGreaterThanOrEqual(400);
+      await payments.approveRefundForCancellation(paymentId, 'BUYER', 'test');
+      await api().post('/webhooks/palmpay').send(body).expect(201); // same event id, retried
+      expect(await status(paymentId)).toBe(S.REFUNDED);
+    });
+
+    it('the overview reports money held, queues and a seven day trend', async () => {
+      const res = await api().get('/admin/overview').expect(200);
+      expect(res.body.week).toHaveLength(7);
+      expect(res.body.queues).toEqual(
+        expect.objectContaining({ openDisputes: expect.any(Number), awaitingSecondApprover: expect.any(Number), failedWebhooks: expect.any(Number) }),
+      );
+      expect(BigInt(res.body.totals.gmvMinor)).toBeGreaterThan(BigInt(0));
+      expect(BigInt(res.body.totals.heldMinor)).toBeGreaterThanOrEqual(BigInt(0));
+    });
+  });
+
   describe('payment method', () => {
     it('records the payment method chosen at checkout and rejects unknown ones', async () => {
       const seller = await newUser('methodseller');

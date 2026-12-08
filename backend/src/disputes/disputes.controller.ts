@@ -59,9 +59,15 @@ export class DisputesController {
   @Patch(':id/resolve-buyer')
   async resolveBuyer(@Param('id') id: string, @Body() body: ResolveDisputeDto, @CurrentUser() user?: AuthUser) {
     const by = user?.id ?? body.resolvedById ?? 'unknown';
-    const result = await this.disputesService.resolveInBuyersFavor(id, by, body.notes);
-    await this.audit.record({ actorId: by, action: 'DISPUTE_RESOLVED_BUYER', targetType: 'dispute', targetId: id, details: { notes: body.notes } });
-    return result;
+    const { dispute, needsSecondApprover } = await this.disputesService.decideRefund(id, by, { kind: 'BUYER', notes: body.notes });
+    await this.audit.record({
+      actorId: by,
+      action: needsSecondApprover ? 'REFUND_PROPOSED' : 'DISPUTE_RESOLVED_BUYER',
+      targetType: 'dispute',
+      targetId: id,
+      details: { notes: body.notes, kind: 'BUYER' },
+    });
+    return dispute;
   }
 
   @Roles(UserRole.ADMIN)
@@ -72,14 +78,33 @@ export class DisputesController {
     @CurrentUser() user?: AuthUser,
   ) {
     const by = user?.id ?? body.resolvedById ?? 'unknown';
-    const result = await this.disputesService.resolveAsSplit(id, by, body, body.notes);
+    const { dispute, needsSecondApprover } = await this.disputesService.decideRefund(id, by, { kind: 'SPLIT', split: body, notes: body.notes });
     await this.audit.record({
       actorId: by,
-      action: 'DISPUTE_RESOLVED_SPLIT',
+      action: needsSecondApprover ? 'REFUND_PROPOSED' : 'DISPUTE_RESOLVED_SPLIT',
       targetType: 'dispute',
       targetId: id,
-      details: { notes: body.notes, releaseMinor: body.releaseMinor, refundMinor: body.refundMinor },
+      details: { notes: body.notes, kind: 'SPLIT', releaseMinor: body.releaseMinor, refundMinor: body.refundMinor },
     });
-    return result;
+    return dispute;
+  }
+
+  /** Second admin approves a refund that was above the limit. */
+  @Roles(UserRole.ADMIN)
+  @Patch(':id/approve-refund')
+  async approveRefund(@Param('id') id: string, @Body() body: ResolveDisputeDto, @CurrentUser() user?: AuthUser) {
+    const by = user?.id ?? body.resolvedById ?? 'unknown';
+    const { dispute, proposedById, kind } = await this.disputesService.approvePending(id, by);
+    await this.audit.record({ actorId: by, action: 'REFUND_SECOND_APPROVED', targetType: 'dispute', targetId: id, details: { proposedById, kind } });
+    return dispute;
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Patch(':id/reject-refund')
+  async rejectRefund(@Param('id') id: string, @Body() body: ResolveDisputeDto, @CurrentUser() user?: AuthUser) {
+    const by = user?.id ?? body.resolvedById ?? 'unknown';
+    const dispute = await this.disputesService.rejectPending(id);
+    await this.audit.record({ actorId: by, action: 'REFUND_PROPOSAL_REJECTED', targetType: 'dispute', targetId: id, details: { notes: body.notes } });
+    return dispute;
   }
 }
