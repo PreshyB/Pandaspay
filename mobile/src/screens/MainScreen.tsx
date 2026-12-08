@@ -6,6 +6,7 @@ import type { FundsSummary, Product, User } from '../api/types';
 import { BuyerOrders, isDisputed, needsAccept, needsShipping, SellerOrders, useOrders } from '../components/OrderLists';
 import { formatMoney } from '../lib/money';
 import { useAccount } from '../lib/useDevIdentity';
+import { useCart } from '../lib/cart';
 import ThemeSelector from '../components/ThemeSelector';
 import { PhotoManager } from '../components/PhotoManager';
 import type { RootStackParamList } from '../navigation';
@@ -24,6 +25,7 @@ export default function MainScreen({ navigation }: Props) {
   const t = useTokens();
   const { user, isSeller, sellerStatus, signOut } = useAccount();
   const [tab, setTab] = useState<TabId>('home');
+  const cart = useCart();
   const sellerId = isSeller ? user?.id : undefined;
   const sellerOrders = useOrders(() => (sellerId ? api.listOrdersForSeller(sellerId) : Promise.resolve([])), [sellerId]);
 
@@ -62,6 +64,9 @@ export default function MainScreen({ navigation }: Props) {
         </Text>
         <View style={styles.chips}>
           <View style={styles.chip}><Text style={styles.chipText}>{isSeller ? 'Seller account' : 'Buyer account'}</Text></View>
+          <TouchableOpacity style={styles.chip} onPress={() => navigation.navigate('Cart')} accessibilityRole="button">
+            <Text style={styles.chipText}>Cart ({cart.count})</Text>
+          </TouchableOpacity>
           {!isSeller && sellerStatus === 'PENDING' && <View style={styles.chip}><Text style={styles.chipText}>Seller application in review</Text></View>}
         </View>
       </View>

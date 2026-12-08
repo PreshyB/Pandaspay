@@ -58,6 +58,8 @@ async function request<T>(path: string, init?: RequestInit, fallback = 'Somethin
 }
 
 export const api = {
+  getPublicConfig: () => request<{ buyerFeeBps: number; sellerFeeBps: number; protectionWindowHours: number }>('/public-config'),
+
   listProductsBySeller: (sellerId: string) => request<Product[]>(`/products?sellerId=${encodeURIComponent(sellerId)}`),
 
   fundsSummary: (sellerId: string) => request<FundsSummary>(`/payouts/seller/${sellerId}/summary`),
@@ -108,6 +110,8 @@ export const api = {
     priceMinor: string;
     stockQuantity?: number;
     brand?: string;
+    options?: { name: string; values: string[] }[];
+    skus?: { attributes: Record<string, string>; stockQuantity: number }[];
   }) => request<Product>('/products', { method: 'POST', body: JSON.stringify(input) }),
 
   createUser: (input: { email: string; fullName: string; phone?: string }) =>

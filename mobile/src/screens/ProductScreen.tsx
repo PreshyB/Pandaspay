@@ -6,8 +6,7 @@ import { useTokens } from '../theme/tokens';
 import { api, imageUrl } from '../api/client';
 import type { Product } from '../api/types';
 import { formatMoney } from '../lib/money';
-import { useDevIdentity } from '../lib/useDevIdentity';
-import { PAY_METHODS, type PaymentMethod } from '../lib/payment';
+import { addToCart, useCart, type CartLine } from '../lib/cart';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Product'>;
 
@@ -17,11 +16,10 @@ export default function ProductScreen({ route, navigation }: Props) {
   const [product, setProduct] = useState<Product | null>(null);
   const [quantity, setQuantity] = useState('1');
   const [error, setError] = useState<string | null>(null);
-  const [placing, setPlacing] = useState(false);
+  const [added, setAdded] = useState(false);
+  const cart = useCart();
 
-  const { user: buyer, loading: identityLoading } = useDevIdentity('buyer');
   const [variant, setVariant] = useState<Record<string, string>>({});
-  const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER');
 
   useEffect(() => {
     api
@@ -30,29 +28,53 @@ export default function ProductScreen({ route, navigation }: Props) {
       .catch(() => setError('Product not found — check the code and try again.'));
   }, [slug]);
 
-  async function handleBuyNow() {
-    if (!product) return;
-    setError(null);
-    setPlacing(true);
-    try {
-      if (!buyer) {
-        navigation.navigate('SignIn');
-        return;
-      }
-      const missing = (product.options ?? []).filter((o) => !variant[o.name]);
-      if (missing.length) throw new Error(`Choose: ${missing.map((m) => m.name).join(', ')}`);
-      const { order } = await api.createOrder({
-        buyerId: buyer.id,
-        sellerId: product.sellerId,
-        items: [{ productId: product.id, quantity: Math.max(1, Number(quantity) || 1), variant: product.options?.length ? variant : undefined }],
-        paymentMethod: method,
-      });
-      navigation.navigate('Payment', { orderId: order.id });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not place the order. Try again.');
-    } finally {
-      setPlacing(false);
+  /** Checks the choices and builds the cart line for what is on screen. */
+  function buildLine(): CartLine | null {
+    if (!product) return null;
+    const missing = (product.options ?? []).filter((o) => !variant[o.name]);
+    if (missing.length) {
+      setError(`Choose: ${missing.map((m) => m.name).join(', ')}`);
+      return null;
     }
+    const chosen = product.options?.length ? variant : {};
+    const sku = product.skus?.find((k) => (product.options ?? []).every((o) => k.attributes?.[o.name] === chosen[o.name]));
+    const available = sku ? sku.stockQuantity : product.skus?.length ? 0 : product.stockQuantity;
+    const wanted = Math.max(1, Number(quantity) || 1);
+    if (available < 1) {
+      setError('That choice is out of stock.');
+      return null;
+    }
+    if (wanted > available) {
+      setError(`Only ${available} left of that choice.`);
+      return null;
+    }
+    return {
+      productId: product.id,
+      slug: product.slug,
+      title: product.title,
+      priceMinor: product.priceMinor,
+      currency: product.currency,
+      quantity: wanted,
+      variant: chosen,
+      sellerId: product.sellerId,
+      maxQty: available,
+    };
+  }
+
+  function handleAddToCart() {
+    setError(null);
+    const line = buildLine();
+    if (!line) return;
+    addToCart(line);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2500);
+  }
+
+  function handleBuyNow() {
+    setError(null);
+    const line = buildLine();
+    if (!line) return;
+    navigation.navigate('Checkout', { sellerId: line.sellerId, source: 'now', lines: [line] });
   }
 
   if (error && !product) {
@@ -120,27 +142,19 @@ export default function ProductScreen({ route, navigation }: Props) {
           </View>
         ))}
 
-        {buyer && (
-          <View style={{ marginBottom: 12 }}>
-            <Text style={[styles.label, { color: t.muted }]}>How would you like to pay?</Text>
-            {PAY_METHODS.map((m) => (
-              <TouchableOpacity key={m.id} onPress={() => setMethod(m.id)} style={[styles.method, { borderColor: method === m.id ? t.primary : t.lineStrong, backgroundColor: method === m.id ? t.primarySoft : 'transparent' }]}>
-                <Text style={{ color: t.ink, fontWeight: '600' }}>{m.label}</Text>
-                <Text style={{ color: t.muted, fontSize: 12 }}>{m.hint}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
         {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
 
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: t.primary, opacity: placing ? 0.6 : 1 }]}
-          disabled={placing || identityLoading}
-          onPress={handleBuyNow}
-        >
-          <Text style={styles.buttonText}>{placing ? 'Placing order…' : buyer ? 'Buy now — payment protected' : 'Sign in to buy'}</Text>
+        <TouchableOpacity style={[styles.button, { backgroundColor: t.primary }]} onPress={handleBuyNow}>
+          <Text style={styles.buttonText}>Buy now — payment protected</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={[styles.button, { borderWidth: 1.5, borderColor: t.primary, marginTop: 10 }]} onPress={handleAddToCart}>
+          <Text style={{ color: t.primary, fontWeight: '700' }}>{added ? '✓ Added to your cart' : 'Add to cart'}</Text>
+        </TouchableOpacity>
+        {cart.count > 0 && (
+          <TouchableOpacity onPress={() => navigation.navigate('Cart')} style={{ marginTop: 10 }}>
+            <Text style={{ color: t.primary, textAlign: 'center' }}>View cart ({cart.count})</Text>
+          </TouchableOpacity>
+        )}
         <Text style={[styles.muted, { color: t.muted }]}>
           Your payment is protected until delivery is confirmed.
         </Text>

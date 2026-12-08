@@ -5,6 +5,8 @@ export type RootStackParamList = {
   Product: { slug: string };
   OrderStatus: { orderId: string };
   Payment: { orderId: string };
+  Cart: undefined;
+  Checkout: { sellerId: string; source: 'cart' | 'now'; lines?: import('./lib/cart').CartLine[] };
   RefundAccount: undefined;
   Security: undefined;
   SellerApply: undefined;

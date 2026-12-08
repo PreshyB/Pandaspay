@@ -18,11 +18,24 @@ export default function SellerNewProductScreen({ navigation }: Props) {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
+  const [optRows, setOptRows] = useState<Array<{ name: string; values: string }>>([{ name: '', values: '' }]);
+  const [comboStock, setComboStock] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Size, colour and so on: each option has comma-separated values, and every combination gets its own stock.
+  const validRows = optRows
+    .map((r) => ({ name: r.name.trim(), values: Array.from(new Set(r.values.split(',').map((v) => v.trim()).filter(Boolean))) }))
+    .filter((r) => r.name && r.values.length > 0);
+  const combos: Array<Record<string, string>> = validRows
+    .reduce<Array<Record<string, string>>>((acc, row) => acc.flatMap((a) => row.values.map((v) => ({ ...a, [row.name]: v }))), [{}])
+    .filter((c) => Object.keys(c).length > 0)
+    .slice(0, 60);
+  const comboKey = (c: Record<string, string>) => Object.keys(c).sort().map((k) => `${k}=${c[k]}`).join('&');
+  const comboName = (c: Record<string, string>) => Object.values(c).join(' / ');
 
   async function handleCreateProduct() {
     setError(null);
@@ -37,6 +50,10 @@ export default function SellerNewProductScreen({ navigation }: Props) {
         description,
         priceMinor,
         stockQuantity: Number(stock),
+        options: validRows.length ? validRows : undefined,
+        skus: combos.length
+          ? combos.map((c) => ({ attributes: c, stockQuantity: Math.max(0, Math.floor(Number(comboStock[comboKey(c)] ?? '1') || 0)) }))
+          : undefined,
       });
       // Photos go up once the product exists, in the order chosen, so the first is the cover.
       let failed = 0;
@@ -54,6 +71,8 @@ export default function SellerNewProductScreen({ navigation }: Props) {
       setDescription('');
       setPrice('');
       setStock('1');
+      setOptRows([{ name: '', values: '' }]);
+      setComboStock({});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the product.');
     } finally {
@@ -103,7 +122,48 @@ export default function SellerNewProductScreen({ navigation }: Props) {
         <Field label="Product title" value={title} onChangeText={setTitle} tokens={t} placeholder="Ankara fabric, 6 yards" />
         <Field label="Description" value={description} onChangeText={setDescription} tokens={t} multiline />
         <Field label="Price (NGN)" value={price} onChangeText={setPrice} tokens={t} keyboardType="numeric" />
-        <Field label="Stock" value={stock} onChangeText={setStock} tokens={t} keyboardType="numeric" />
+        {combos.length === 0 && <Field label="Stock" value={stock} onChangeText={setStock} tokens={t} keyboardType="numeric" />}
+
+        <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Sizes, colours or other choices (optional)</Text>
+        {optRows.map((r, i) => (
+          <View key={i} style={styles.optRow}>
+            <TextInput
+              style={[styles.input, { borderColor: t.lineStrong, color: t.ink, flex: 1 }]}
+              value={r.name}
+              placeholderTextColor={t.muted}
+              placeholder="Name, e.g. Size"
+              onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, name: v } : x)))}
+            />
+            <TextInput
+              style={[styles.input, { borderColor: t.lineStrong, color: t.ink, flex: 2 }]}
+              value={r.values}
+              placeholderTextColor={t.muted}
+              placeholder="Values, e.g. S, M, L"
+              onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, values: v } : x)))}
+            />
+          </View>
+        ))}
+        {optRows.length < 3 && (
+          <TouchableOpacity onPress={() => setOptRows((rows) => [...rows, { name: '', values: '' }])} style={{ marginBottom: 12 }}>
+            <Text style={{ color: t.primary }}>+ Add another choice (like Colour)</Text>
+          </TouchableOpacity>
+        )}
+        {combos.length > 0 && (
+          <View style={{ marginBottom: 12 }}>
+            <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>How many do you have of each?</Text>
+            {combos.map((c) => (
+              <View key={comboKey(c)} style={styles.comboRow}>
+                <Text style={{ color: t.ink, flex: 1 }}>{comboName(c)}</Text>
+                <TextInput
+                  style={[styles.input, { borderColor: t.lineStrong, color: t.ink, width: 80, textAlign: 'center' }]}
+                  keyboardType="numeric"
+                  value={comboStock[comboKey(c)] ?? '1'}
+                  onChangeText={(v) => setComboStock((cur) => ({ ...cur, [comboKey(c)]: v.replace(/\D/g, '') }))}
+                />
+              </View>
+            ))}
+          </View>
+        )}
 
         <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Photos (the first is the cover)</Text>
         <View style={styles.photoRow}>
@@ -194,6 +254,8 @@ const styles = StyleSheet.create({
   button: { borderRadius: 10, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
   buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
   mono: { fontFamily: 'Courier', fontWeight: '600' },
+  optRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   photo: { width: 72, height: 72, borderRadius: 10 },
   photoX: { position: 'absolute', top: 3, right: 3, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
