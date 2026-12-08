@@ -245,6 +245,25 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
     });
   });
 
+  describe('refunds use the buyer\'s saved refund account', () => {
+    it('records where the refund went (masked), and falls back to the original method when none is saved', async () => {
+      const withAccount = await protectedPayment();
+      await api()
+        .put(`/refund-account/${withAccount.buyer.id}`)
+        .send({ bankName: 'GTBank', accountName: 'John Bello', accountNumber: '0123456789' })
+        .expect(200);
+      await payments.approveRefundForCancellation(withAccount.paymentId, 'BUYER', 'test');
+      const sent = await settlements(withAccount.paymentId);
+      expect(sent[0].destinationSnapshot).toMatchObject({ bankName: 'GTBank', accountName: 'John Bello', last4: '6789' });
+      expect(JSON.stringify(sent[0].destinationSnapshot)).not.toContain('0123456789');
+
+      const without = await protectedPayment();
+      await payments.approveRefundForCancellation(without.paymentId, 'BUYER', 'test');
+      const sent2 = await settlements(without.paymentId);
+      expect(sent2[0].destinationSnapshot).toEqual({ toOriginalPaymentMethod: true });
+    });
+  });
+
   describe('payment method', () => {
     it('records the payment method chosen at checkout and rejects unknown ones', async () => {
       const seller = await newUser('methodseller');

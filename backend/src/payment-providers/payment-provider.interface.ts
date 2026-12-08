@@ -40,6 +40,8 @@ export interface RefundInstruction {
   paymentProviderTransactionRef: string;
   amountMinor: string;
   currency: string;
+  /** The buyer's saved refund account. Absent means send it back to the method they paid with. */
+  destination?: { bankName: string; accountName: string; accountNumber: string; nameVerified: boolean };
 }
 
 export interface SettlementInstructionResult {

@@ -13,6 +13,7 @@ import { DispositionLockService } from './disposition-lock.service';
 import { FinancialTransactionType } from './financial-transaction.entity';
 import { LedgerService } from './ledger.service';
 import { netToSeller } from '../common/fees';
+import { destinationSnapshot, refundDestinationFor } from './refund-destination';
 import {
   PAYMENT_PROVIDER,
   PaymentProviderService,
@@ -311,11 +312,13 @@ export class PaymentsService {
       await this.dispositionLock.acquire(manager, paymentId, PaymentProtectionStatus.PROTECTED, PaymentProtectionStatus.REFUND_APPROVED);
 
       const idempotencyKey = `refund:${paymentId}:REFUND_APPROVED`;
+      const destination = await refundDestinationFor(manager, payment.orderId);
       const instructionResult = await this.provider.sendRefundInstruction({
         idempotencyKey,
         paymentProviderTransactionRef: payment.providerTransactionRef ?? payment.id,
         amountMinor: payment.amountMinor,
         currency: payment.currency,
+        destination,
       });
       await manager.getRepository(Settlement).save(
         manager.getRepository(Settlement).create({
@@ -323,6 +326,7 @@ export class PaymentsService {
           kind: SettlementKind.REFUND,
           amountMinor: payment.amountMinor,
           idempotencyKey,
+          destinationSnapshot: destinationSnapshot(destination),
           providerInstructionRef: instructionResult.providerInstructionRef,
         }),
       );

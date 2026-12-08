@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, ForbiddenException } from '@nestjs/common';
 import { feeOnRelease } from '../common/fees';
+import { destinationSnapshot, refundDestinationFor } from '../payments/refund-destination';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Dispute, DisputeStatus } from './entities/dispute.entity';
@@ -158,11 +159,13 @@ export class DisputesService {
       );
 
       const idempotencyKey = `refund:${dispute.paymentId}:REFUND_APPROVED:${disputeId}`;
+      const destination = await refundDestinationFor(manager, payment.orderId);
       const instructionResult = await this.provider.sendRefundInstruction({
         idempotencyKey,
         paymentProviderTransactionRef: payment.providerTransactionRef ?? payment.id,
         amountMinor: payment.amountMinor,
         currency: payment.currency,
+        destination,
       });
 
       await manager.getRepository(Settlement).save(
@@ -171,6 +174,7 @@ export class DisputesService {
           kind: SettlementKind.REFUND,
           amountMinor: payment.amountMinor,
           idempotencyKey,
+          destinationSnapshot: destinationSnapshot(destination),
           providerInstructionRef: instructionResult.providerInstructionRef,
         }),
       );
@@ -245,11 +249,13 @@ export class DisputesService {
         currency: payment.currency,
         sellerPayoutDestination: input.sellerPayoutDestination,
       });
+      const splitDestination = await refundDestinationFor(manager, payment.orderId);
       const refundResult = await this.provider.sendRefundInstruction({
         idempotencyKey: refundKey,
         paymentProviderTransactionRef: payment.providerTransactionRef ?? payment.id,
         amountMinor: input.refundMinor,
         currency: payment.currency,
+        destination: splitDestination,
       });
 
       const settlementRepo = manager.getRepository(Settlement);
@@ -267,6 +273,7 @@ export class DisputesService {
           kind: SettlementKind.REFUND,
           amountMinor: input.refundMinor,
           idempotencyKey: refundKey,
+          destinationSnapshot: destinationSnapshot(splitDestination),
           providerInstructionRef: refundResult.providerInstructionRef,
           dispositionGroupId,
         }),
