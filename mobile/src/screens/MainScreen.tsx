@@ -6,6 +6,7 @@ import type { FundsSummary, Product, User } from '../api/types';
 import { BuyerOrders, isDisputed, needsAccept, needsShipping, SellerOrders, useOrders } from '../components/OrderLists';
 import { formatMoney } from '../lib/money';
 import { useAccount } from '../lib/useDevIdentity';
+import ThemeSelector from '../components/ThemeSelector';
 import { PhotoManager } from '../components/PhotoManager';
 import type { RootStackParamList } from '../navigation';
 import { useTokens } from '../theme/tokens';
@@ -247,6 +248,10 @@ function Account({ user, isSeller, sellerStatus, onApply, onRefund, onSignOut }:
       <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong, marginBottom: 10 }]} onPress={onRefund}>
         <Text style={{ color: t.ink, fontWeight: '600' }}>Refund account</Text>
       </TouchableOpacity>
+      <Text style={{ color: t.muted, fontSize: 13, marginBottom: 8, marginTop: 4 }}>Appearance</Text>
+      <View style={{ marginBottom: 14 }}>
+        <ThemeSelector />
+      </View>
       <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong }]} onPress={onSignOut}>
         <Text style={{ color: t.ink, fontWeight: '600' }}>Sign out</Text>
       </TouchableOpacity>

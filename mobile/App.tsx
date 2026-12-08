@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import type { RootStackParamList } from './src/navigation';
 import { useAccount } from './src/lib/useDevIdentity';
-import { useTokens } from './src/theme/tokens';
+import { hydrateTheme, useThemeName, useTokens } from './src/theme/tokens';
 import MainScreen from './src/screens/MainScreen';
 import OrderStatusScreen from './src/screens/OrderStatusScreen';
 import PaymentScreen from './src/screens/PaymentScreen';
@@ -26,6 +27,10 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  */
 export default function App() {
   const t = useTokens();
+  const themeName = useThemeName();
+  useEffect(() => {
+    void hydrateTheme();
+  }, []);
   const { user, loading } = useAccount();
 
   if (loading) {
@@ -38,7 +43,7 @@ export default function App() {
 
   return (
     <NavigationContainer>
-      <StatusBar style="auto" />
+      <StatusBar style={themeName === 'dark' ? 'light' : 'dark'} />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
           <>

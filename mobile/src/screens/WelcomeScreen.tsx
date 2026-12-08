@@ -13,6 +13,7 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { useTokens } from '../theme/tokens';
+import ThemeSelector from '../components/ThemeSelector';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
@@ -87,14 +88,8 @@ export default function WelcomeScreen({ navigation }: Props) {
         </View>
       </View>
 
-      <View style={styles.stepRow}>
-        <View style={[styles.stepBadge, { backgroundColor: t.primary }]}>
-          <Text style={styles.stepBadgeText}>1</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.stepTitle, { color: t.ink }]}>Click a social link</Text>
-          <Text style={{ color: t.inkSoft, fontSize: 14 }}>From a seller’s post to a protected purchase.</Text>
-        </View>
+      <View style={styles.themeRow}>
+        <ThemeSelector />
       </View>
 
       <Text style={[styles.eyebrow, { color: t.muted }]}>FROM INSTAGRAM, WHATSAPP, TIKTOK AND MORE</Text>
@@ -225,6 +220,7 @@ const styles = StyleSheet.create({
   markP: { color: '#fff', fontSize: 26, fontWeight: '800' },
   brand: { fontSize: 26, fontWeight: '800' },
   tagline: { fontSize: 13, marginTop: 2 },
+  themeRow: { paddingHorizontal: 20, marginBottom: 14 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
   stepBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   stepBadgeText: { color: '#fff', fontWeight: '800', fontSize: 18 },

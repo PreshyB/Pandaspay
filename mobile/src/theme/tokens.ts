@@ -1,4 +1,6 @@
-import { Appearance } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
  * Same design tokens as web/src/styles/tokens.css, ported to RN
@@ -51,9 +53,54 @@ const dark = {
   alertSoft: '#3A2018',
 };
 
+/** The person's choice: follow the phone, or always light, or always dark. Saved on the phone. */
+export type ThemeMode = 'system' | 'light' | 'dark';
+const KEY = 'paytight.theme';
+let mode: ThemeMode = 'system';
+const listeners = new Set<() => void>();
+
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+
+/** Reads the saved choice once, at start-up. */
+export async function hydrateTheme() {
+  try {
+    const saved = await AsyncStorage.getItem(KEY);
+    if (saved === 'light' || saved === 'dark' || saved === 'system') mode = saved;
+  } catch {
+    /* keep the default */
+  }
+  listeners.forEach((fn) => fn());
+}
+
+export async function setThemeMode(next: ThemeMode) {
+  mode = next;
+  listeners.forEach((fn) => fn());
+  try {
+    await AsyncStorage.setItem(KEY, next);
+  } catch {
+    /* the choice still applies until the app closes */
+  }
+}
+
+export function useThemeMode(): ThemeMode {
+  return useSyncExternalStore(subscribe, () => mode);
+}
+
+/** Which palette is actually showing right now. */
+export function useThemeName(): 'light' | 'dark' {
+  const chosen = useThemeMode();
+  const phone = useColorScheme();
+  if (chosen === 'light' || chosen === 'dark') return chosen;
+  return phone === 'dark' ? 'dark' : 'light';
+}
+
 export function useTokens() {
-  const scheme = Appearance.getColorScheme();
-  return scheme === 'dark' ? dark : light;
+  return useThemeName() === 'dark' ? dark : light;
 }
 
 export const radius = { sm: 6, md: 10, lg: 16 };
