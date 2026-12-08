@@ -12,7 +12,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly auth: AuthService,
-    private readonly audit: AuditService,
+    private readonly auditLog: AuditService,
   ) {}
 
   @Get('overview')
@@ -51,7 +51,7 @@ export class AdminController {
   @Post('users/:userId/revoke-sessions')
   async revokeAll(@Param('userId', new ParseUUIDPipe()) userId: string, @CurrentUser() user?: AuthUser) {
     const ended = await this.auth.revokeAllFor(userId);
-    await this.audit.record({ actorId: user?.id ?? 'admin-test', action: 'USER_SIGNED_OUT_EVERYWHERE', targetType: 'user', targetId: userId, details: { ended } });
+    await this.auditLog.record({ actorId: user?.id ?? 'admin-test', action: 'USER_SIGNED_OUT_EVERYWHERE', targetType: 'user', targetId: userId, details: { ended } });
     return { ok: true, ended };
   }
 }
