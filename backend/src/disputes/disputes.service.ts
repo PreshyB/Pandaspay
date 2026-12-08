@@ -161,7 +161,7 @@ export class DisputesService {
     const r = await this.disputes
       .createQueryBuilder()
       .update(Dispute)
-      .set({ pendingDecision: pending })
+      .set({ pendingDecision: pending } as never)
       .where('id = :id AND "pendingDecision" IS NULL', { id: disputeId })
       .andWhere('status IN (:...open)', { open: [DisputeStatus.OPEN, DisputeStatus.UNDER_REVIEW] })
       .execute();

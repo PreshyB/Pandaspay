@@ -310,11 +310,25 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
       expect(await status(paymentId)).toBe(S.PARTIALLY_RESOLVED);
     });
 
+    /** An order whose payment has not been confirmed yet (AWAITING_PAYMENT). */
+    async function awaitingPayment() {
+      const buyer = await newUser('buyer');
+      const seller = await newUser('seller');
+      await ds.getRepository(User).update(seller.id, { roles: [UserRole.BUYER, UserRole.SELLER] });
+      const product = await api().post('/products').send({ sellerId: seller.id, title: 'Item', priceMinor: '500000' }).expect(201);
+      const created = await api()
+        .post('/orders')
+        .send({ buyerId: buyer.id, sellerId: seller.id, items: [{ productId: product.body.id, quantity: 1 }] })
+        .expect(201);
+      return created.body.payment.id as string;
+    }
+
     it('a webhook that failed is kept with its error, listed for admins, and applied when replayed', async () => {
-      const { paymentId } = await protectedPayment();
-      const eventId = `evt-refund-${stamp()}`;
-      // The refund was never approved, so applying "refund.executed" fails.
-      const bad = await api().post('/webhooks/palmpay').send({ eventId, eventType: 'refund.executed', paymentId });
+      const paymentId = await awaitingPayment();
+      const ref = `late-ref-${stamp()}`;
+      const eventId = `evt-late-${stamp()}`;
+      // The partner's confirmation arrives for a reference we do not know yet, so applying it fails.
+      const bad = await api().post('/webhooks/palmpay').send({ eventId, eventType: 'payment.confirmed', providerTransactionRef: ref });
       expect(bad.status).toBeGreaterThanOrEqual(400);
 
       const failed = await api().get('/admin/webhooks').expect(200);
@@ -326,25 +340,25 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
       expect(row!.lastError).toBeTruthy();
       expect(row!.attempts).toBe(1);
 
-      // Now the refund is approved; replaying applies the same stored event and does not create a second one.
-      await payments.approveRefundForCancellation(paymentId, 'BUYER', 'test');
+      // Once the reference exists, replaying applies the same stored event.
+      await ds.getRepository(Payment).update(paymentId, { providerTransactionRef: ref });
       const replayed = await api().post(`/admin/webhooks/${row!.id}/replay`).expect(201);
       expect(replayed.body.processed).toBe(true);
-      expect(await status(paymentId)).toBe(S.REFUNDED);
-      // Replaying an applied event is a safe no-op.
+      expect(await status(paymentId)).toBe(S.PROTECTED);
+      // Replaying an applied event is a safe no-op, and there is still only one stored event.
       await api().post(`/admin/webhooks/${row!.id}/replay`).expect(201);
-      const still = await api().get('/admin/webhooks').query({ view: 'all' }).expect(200);
-      expect((still.body as Array<{ providerEventRef: string }>).filter((e) => e.providerEventRef === eventId)).toHaveLength(1);
+      const all = await api().get('/admin/webhooks').query({ view: 'all' }).expect(200);
+      expect((all.body as Array<{ providerEventRef: string }>).filter((e) => e.providerEventRef === eventId)).toHaveLength(1);
     });
 
     it('a failed delivery that the provider retries is applied instead of being ignored', async () => {
-      const { paymentId } = await protectedPayment();
-      const eventId = `evt-retry-${stamp()}`;
-      const body = { eventId, eventType: 'refund.executed', paymentId };
+      const paymentId = await awaitingPayment();
+      const ref = `retry-ref-${stamp()}`;
+      const body = { eventId: `evt-retry-${stamp()}`, eventType: 'payment.confirmed', providerTransactionRef: ref };
       expect((await api().post('/webhooks/palmpay').send(body)).status).toBeGreaterThanOrEqual(400);
-      await payments.approveRefundForCancellation(paymentId, 'BUYER', 'test');
-      await api().post('/webhooks/palmpay').send(body).expect(201); // same event id, retried
-      expect(await status(paymentId)).toBe(S.REFUNDED);
+      await ds.getRepository(Payment).update(paymentId, { providerTransactionRef: ref });
+      await api().post('/webhooks/palmpay').send(body).expect(201); // the same event id, retried
+      expect(await status(paymentId)).toBe(S.PROTECTED);
     });
 
     it('the overview reports money held, queues and a seven day trend', async () => {
