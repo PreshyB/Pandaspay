@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { authHeaders } from '../lib/session';
-import type { RefundAccountInfo, CreateOrderResponse, DeliveryOption, DeliverySpeed, DeliveryZone, FundsSummary, PayoutAccountInfo, PayoutRequestRow, SellerDelivery, Order, OrderWithPayment, Product, User } from './types';
+import type { MySession, RefundAccountInfo, CreateOrderResponse, DeliveryOption, DeliverySpeed, DeliveryZone, FundsSummary, PayoutAccountInfo, PayoutRequestRow, SellerDelivery, Order, OrderWithPayment, Product, User } from './types';
 
 /**
  * Where the backend is. On a real phone "localhost" is the phone itself, so the address is
@@ -117,6 +117,16 @@ export const api = {
     request<{ sent: true; devCode?: string }>('/auth/request-code', { method: 'POST', body: JSON.stringify({ email }) }, 'We could not send a code.'),
   verifyCode: (email: string, code: string) =>
     request<{ token: string; user: User }>('/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) }, 'That code is not right or has expired.'),
+  loginWithPassword: (email: string, password: string) =>
+    request<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, 'That email and password do not match.'),
+  /** Creates the password for a new account, or resets a forgotten one, using the emailed code. Signs in. */
+  setPassword: (email: string, code: string, password: string) =>
+    request<{ token: string; user: User }>('/auth/set-password', { method: 'POST', body: JSON.stringify({ email, code, password }) }, 'We could not set that password.'),
+  logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST' }).catch(() => undefined),
+  mySessions: () => request<MySession[]>('/auth/sessions'),
+  endSession: (id: string) => request<{ ok: boolean }>(`/auth/sessions/${id}/revoke`, { method: 'POST' }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }, 'We could not change your password.'),
   getMe: () => request<User | null>('/auth/me'),
   applyToSell: (input: { businessName: string; socialLink?: string; note?: string; storeState: string; storeCity?: string; idType?: string; idLast4?: string }) =>
     request<User>('/sellers/apply', { method: 'POST', body: JSON.stringify(input) }, 'We could not send your application.'),

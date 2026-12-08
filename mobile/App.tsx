@@ -15,6 +15,7 @@ import SellerApplyScreen from './src/screens/SellerApplyScreen';
 import SellerNewProductScreen from './src/screens/SellerNewProductScreen';
 import SellerDeliveryScreen from './src/screens/SellerDeliveryScreen';
 import SellerPayoutsScreen from './src/screens/SellerPayoutsScreen';
+import SecurityScreen from './src/screens/SecurityScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 
@@ -51,6 +52,7 @@ export default function App() {
             <Stack.Screen name="SellerApply" component={SellerApplyScreen} />
             <Stack.Screen name="SellerNewProduct" component={SellerNewProductScreen} />
             <Stack.Screen name="RefundAccount" component={RefundAccountScreen} />
+            <Stack.Screen name="Security" component={SecurityScreen} />
             <Stack.Screen name="SellerDelivery" component={SellerDeliveryScreen} />
             <Stack.Screen name="SellerPayouts" component={SellerPayoutsScreen} />
           </>

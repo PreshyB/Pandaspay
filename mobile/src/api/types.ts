@@ -88,6 +88,7 @@ export interface User {
   email: string;
   fullName: string;
   roles: string[];
+  hasPassword?: boolean;
   sellerStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   sellerReviewNote?: string | null;
 }
@@ -141,4 +142,14 @@ export interface PayoutRequestRow {
   reviewNote?: string | null;
   skippedPaymentIds?: string[] | null;
   createdAt: string;
+}
+
+export interface MySession {
+  id: string;
+  method: string;
+  device: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
 }

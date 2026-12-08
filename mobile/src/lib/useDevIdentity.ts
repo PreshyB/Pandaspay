@@ -37,7 +37,11 @@ export function useAccount() {
     isSeller: roles.includes('SELLER'),
     sellerStatus: user?.sellerStatus ?? 'NONE',
     refresh: load,
-    signOut: () => setToken(null),
+    // End the sign-in on the server too so a copied token stops working, then forget it on the phone.
+    signOut: async () => {
+      await api.logout();
+      await setToken(null);
+    },
   };
 }
 

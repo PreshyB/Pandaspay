@@ -6,6 +6,7 @@ export type RootStackParamList = {
   OrderStatus: { orderId: string };
   Payment: { orderId: string };
   RefundAccount: undefined;
+  Security: undefined;
   SellerApply: undefined;
   SellerNewProduct: undefined;
   SellerDelivery: undefined;

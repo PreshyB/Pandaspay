@@ -50,7 +50,7 @@ export default function MainScreen({ navigation }: Props) {
   else if (current === 'sales' && sellerId) content = <SellerOrders sellerId={sellerId} orders={sellerOrders.orders} error={sellerOrders.error} refresh={sellerOrders.refresh} onOpen={openOrder} />;
   else if (current === 'products' && sellerId) content = <SellerProducts sellerId={sellerId} onNew={() => navigation.navigate('SellerNewProduct')} onOpen={(slug) => navigation.navigate('Product', { slug })} />;
   else if (current === 'orders') content = <BuyerOrders buyerId={user.id} onOpen={openOrder} />;
-  else if (current === 'account') content = <Account user={user} sellerStatus={sellerStatus} isSeller={isSeller} onApply={() => navigation.navigate('SellerApply')} onRefund={() => navigation.navigate('RefundAccount')} onSignOut={() => void signOut()} />;
+  else if (current === 'account') content = <Account user={user} sellerStatus={sellerStatus} isSeller={isSeller} onApply={() => navigation.navigate('SellerApply')} onRefund={() => navigation.navigate('RefundAccount')} onSecurity={() => navigation.navigate('Security')} onSignOut={() => void signOut()} />;
   else content = <BuyHome sellerStatus={sellerStatus} isSeller={isSeller} onProduct={(slug) => navigation.navigate('Product', { slug })} onApply={() => navigation.navigate('SellerApply')} buyerId={user.id} onOpen={openOrder} />;
 
   return (
@@ -230,7 +230,7 @@ function SellerProducts({ sellerId, onNew, onOpen }: { sellerId: string; onNew: 
   );
 }
 
-function Account({ user, isSeller, sellerStatus, onApply, onRefund, onSignOut }: { user: User; isSeller: boolean; sellerStatus: string; onApply: () => void; onRefund: () => void; onSignOut: () => void }) {
+function Account({ user, isSeller, sellerStatus, onApply, onRefund, onSecurity, onSignOut }: { user: User; isSeller: boolean; sellerStatus: string; onApply: () => void; onRefund: () => void; onSecurity: () => void; onSignOut: () => void }) {
   const t = useTokens();
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
@@ -247,6 +247,9 @@ function Account({ user, isSeller, sellerStatus, onApply, onRefund, onSignOut }:
       )}
       <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong, marginBottom: 10 }]} onPress={onRefund}>
         <Text style={{ color: t.ink, fontWeight: '600' }}>Refund account</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[styles.btn, { borderWidth: 1, borderColor: t.lineStrong, marginBottom: 10 }]} onPress={onSecurity}>
+        <Text style={{ color: t.ink, fontWeight: '600' }}>Password and sign-ins</Text>
       </TouchableOpacity>
       <Text style={{ color: t.muted, fontSize: 13, marginBottom: 8, marginTop: 4 }}>Appearance</Text>
       <View style={{ marginBottom: 14 }}>
