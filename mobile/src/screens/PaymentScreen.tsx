@@ -97,6 +97,7 @@ export default function PaymentScreen({ route, navigation }: Props) {
           <Text style={{ color: t.muted, textAlign: 'center', marginBottom: 16 }}>
             {formatMoney(order.totalMinor, order.currency)}
             {method ? ` · ${method}` : ''}
+            {order.buyerFeeMinor && order.buyerFeeMinor !== '0' ? `\nIncludes a ${formatMoney(order.buyerFeeMinor, order.currency)} PayTight protection fee.` : ''}
           </Text>
           {order.payment.providerTransactionRef && (
             <View style={[styles.testbar, { backgroundColor: t.amberSoft }]}>

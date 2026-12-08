@@ -32,6 +32,10 @@ export default function CheckoutPage() {
   const { user, loading } = useAccount();
   const [draftLoaded] = useState<CheckoutDraft | null>(() => loadDraft());
 
+  const [buyerFeeBps, setBuyerFeeBps] = useState(0);
+  useEffect(() => {
+    api.getPublicConfig().then((c) => setBuyerFeeBps(c.buyerFeeBps)).catch(() => undefined);
+  }, []);
   const [method, setMethod] = useState<'BANK_TRANSFER' | 'CARD' | 'MOBILE_MONEY'>('BANK_TRANSFER');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -86,6 +90,8 @@ export default function CheckoutPage() {
   const zoneOptions = sameCity && inZone('SAME_CITY').length > 0 ? inZone('SAME_CITY') : inZone(within ? 'WITHIN_STATE' : 'OUTSIDE_STATE');
   const chosen = zoneOptions.find((o) => o.id === optionId && o.isActive) ?? null;
   const deliveryFee = chosen ? BigInt(chosen.feeMinor) : BigInt(0);
+  // Shown as an estimate; the server works out the real fee when the order is placed.
+  const protectionFee = (subtotal * BigInt(buyerFeeBps) + BigInt(5000)) / BigInt(10000);
 
   async function signUp(e: FormEvent) {
     e.preventDefault();
@@ -338,15 +344,15 @@ export default function CheckoutPage() {
             <dd className={chosen ? '' : 'muted'}>{chosen ? feeLabel(chosen.feeMinor, currency) : 'Choose at delivery'}</dd>
           </div>
           <div>
-            <dt>PayTight protection</dt>
-            <dd className="muted">Fee not set yet</dd>
+            <dt>PayTight protection ({buyerFeeBps / 100}%)</dt>
+            <dd>{formatMoney(protectionFee.toString(), currency)}</dd>
           </div>
           {chosen && (
             <div>
               <dt>
                 <strong>Total</strong>
               </dt>
-              <dd>{formatMoney((subtotal + deliveryFee).toString(), currency)}</dd>
+              <dd>{formatMoney((subtotal + deliveryFee + protectionFee).toString(), currency)}</dd>
             </div>
           )}
         </dl>

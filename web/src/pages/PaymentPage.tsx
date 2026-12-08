@@ -106,6 +106,9 @@ export default function PaymentPage() {
         {formatMoney(order.totalMinor, order.currency)}
         {method && <> · {method}</>}
       </p>
+      {order.buyerFeeMinor && order.buyerFeeMinor !== '0' && (
+        <p className="muted">Includes a {formatMoney(order.buyerFeeMinor, order.currency)} PayTight protection fee.</p>
+      )}
       {order.payment.providerTransactionRef && (
         <div className="testbar">
           <span>Test mode: the payment provider is simulated.</span>

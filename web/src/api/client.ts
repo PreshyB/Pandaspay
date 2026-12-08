@@ -30,6 +30,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getPublicConfig: () => request<{ buyerFeeBps: number; sellerFeeBps: number; protectionWindowHours: number }>('/public-config'),
+
   getSellerDelivery: (sellerId: string) => request<SellerDelivery>(`/delivery/seller/${sellerId}`),
 
   setStoreLocation: (sellerId: string, storeState: string, storeCity?: string) =>

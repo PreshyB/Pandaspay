@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { calcFees } from '../common/fees';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from './entities/order.entity';
@@ -89,6 +90,8 @@ export class OrdersService {
       });
     });
 
+    const goodsMinor = totalMinor;
+
     // Delivery: the server picks the fee and window from the seller's own option and
     // checks it fits the buyer's address. The browser never supplies the amount.
     let deliveryFee = BigInt(0);
@@ -125,7 +128,13 @@ export class OrdersService {
       };
     }
 
+    // PayTight's fees are worked out here, on the server, from the goods total (delivery is not charged a fee).
+    const { buyerFee, sellerFee } = calcFees(goodsMinor);
+    totalMinor += buyerFee;
+
     const order = this.orders.create({
+      buyerFeeMinor: buyerFee.toString(),
+      sellerFeeMinor: sellerFee.toString(),
       deliveryFeeMinor: deliveryFee.toString(),
       deliveryOption,
       buyerId: dto.buyerId,
@@ -146,6 +155,7 @@ export class OrdersService {
         currency,
         buyerReference: dto.buyerId,
         paymentMethod: dto.paymentMethod,
+        platformFeeMinor: (buyerFee + sellerFee).toString(),
       });
       return { order, payment, paymentInstruction };
     } catch (err) {
@@ -268,7 +278,7 @@ export class OrdersService {
     // window must also elapse with no open dispute. The settlement
     // scheduler sweeps DELIVERED orders whose window has passed. For the
     // mock/dev flow we also expose this directly so the window can be
-    // tested without waiting PROTECTION_WINDOW_HOURS in real time.
+    // tested without waiting the protection window in real time.
     return order;
   }
 

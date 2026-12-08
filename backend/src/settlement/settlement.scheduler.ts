@@ -6,7 +6,8 @@ import { Order } from '../orders/entities/order.entity';
 import { OrderStatus } from '../common/enums/order-status.enum';
 import { Payment } from '../payments/entities/payment.entity';
 import { PaymentProtectionStatus } from '../common/enums/payment-protection-status.enum';
-import { PaymentsService, PROTECTION_WINDOW_HOURS } from '../payments/payments.service';
+import { protectionWindowHours } from '../common/fees';
+import { PaymentsService } from '../payments/payments.service';
 
 /**
  * The "settlement job" referenced throughout the state-machine spec:
@@ -31,7 +32,7 @@ export class SettlementScheduler {
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async sweepReleasable(): Promise<void> {
-    const cutoff = new Date(Date.now() - PROTECTION_WINDOW_HOURS * 60 * 60 * 1000);
+    const cutoff = new Date(Date.now() - protectionWindowHours() * 60 * 60 * 1000);
 
     const deliveredOrders = await this.orders.find({
       where: { status: OrderStatus.DELIVERED, deliveredAt: LessThanOrEqual(cutoff) },

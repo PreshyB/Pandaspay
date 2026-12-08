@@ -47,6 +47,10 @@ export class Payment {
   @Column({ default: 'NGN' })
   currency: string;
 
+  /** Both PayTight fees together (buyer + seller). The seller is paid amount minus this. */
+  @Column({ type: 'bigint', default: 0 })
+  platformFeeMinor: string;
+
   /** How the buyer chose to pay (BANK_TRANSFER, CARD, MOBILE_MONEY). Recorded for the provider and for support. */
   @Column({ type: 'varchar', nullable: true })
   paymentMethod?: string | null;

@@ -12,13 +12,12 @@ import {
 import { DispositionLockService } from './disposition-lock.service';
 import { FinancialTransactionType } from './financial-transaction.entity';
 import { LedgerService } from './ledger.service';
+import { netToSeller } from '../common/fees';
 import {
   PAYMENT_PROVIDER,
   PaymentProviderService,
 } from '../payment-providers/payment-provider.interface';
 
-/** The protection window: how long after DELIVERED before funds become RELEASABLE. Spec §4. */
-export const PROTECTION_WINDOW_HOURS = 72;
 
 export interface RecordPaymentAttemptInput {
   orderId: string;
@@ -26,6 +25,8 @@ export interface RecordPaymentAttemptInput {
   currency: string;
   buyerReference: string;
   paymentMethod?: string;
+  /** Buyer fee + seller fee on this order, minor units. */
+  platformFeeMinor?: string;
 }
 
 @Injectable()
@@ -53,6 +54,7 @@ export class PaymentsService {
       currency: input.currency,
       providerName: this.provider.providerName,
       paymentMethod: input.paymentMethod ?? null,
+      platformFeeMinor: input.platformFeeMinor ?? '0',
       attemptIdempotencyKey,
     });
     await this.payments.save(payment);
@@ -235,11 +237,13 @@ export class PaymentsService {
         PaymentProtectionStatus.RELEASED,
       );
 
+      // The seller gets what was paid minus PayTight's fees; the fees stay with PayTight.
+      const payoutMinor = netToSeller(payment.amountMinor, payment.platformFeeMinor).toString();
       const idempotencyKey = `payout:${paymentId}:RELEASED`;
       const instructionResult = await this.provider.sendPayoutInstruction({
         idempotencyKey,
         paymentProviderTransactionRef: payment.providerTransactionRef ?? payment.id,
-        amountMinor: payment.amountMinor,
+        amountMinor: payoutMinor,
         currency: payment.currency,
         sellerPayoutDestination,
       });
@@ -248,13 +252,13 @@ export class PaymentsService {
         manager.getRepository(Settlement).create({
           paymentId,
           kind: SettlementKind.PAYOUT,
-          amountMinor: payment.amountMinor,
+          amountMinor: payoutMinor,
           idempotencyKey,
           providerInstructionRef: instructionResult.providerInstructionRef,
         }),
       );
       await this.ledger.record(
-        { paymentId, type: FinancialTransactionType.PAYOUT_INSTRUCTED, amountMinor: payment.amountMinor, currency: payment.currency, reference: idempotencyKey },
+        { paymentId, type: FinancialTransactionType.PAYOUT_INSTRUCTED, amountMinor: payoutMinor, currency: payment.currency, reference: idempotencyKey },
         manager,
       );
 

@@ -57,6 +57,14 @@ export class Order {
   @Column({ type: 'bigint', default: 0 })
   deliveryFeeMinor: string;
 
+  /** PayTight protection fee added to what the buyer pays, minor units. Set by the server. */
+  @Column({ type: 'bigint', default: 0 })
+  buyerFeeMinor: string;
+
+  /** PayTight fee taken out of the seller's payout, minor units. Set by the server. */
+  @Column({ type: 'bigint', default: 0 })
+  sellerFeeMinor: string;
+
   /** Snapshot of the option the buyer agreed to, so later edits by the seller never rewrite it. */
   @Column({ type: 'jsonb', nullable: true })
   deliveryOption?: {

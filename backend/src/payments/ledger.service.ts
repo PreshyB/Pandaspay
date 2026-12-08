@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { feeOnRelease } from '../common/fees';
 import { PaymentProtectionStatus as S } from '../common/enums/payment-protection-status.enum';
 import { FinancialTransaction, FinancialTransactionType } from './financial-transaction.entity';
 import { Payment } from './entities/payment.entity';
@@ -40,6 +41,7 @@ export class LedgerService {
 
     for (const p of payments) {
       const amount = BigInt(p.amountMinor);
+      const fee = BigInt(p.platformFeeMinor ?? '0'); // PayTight keeps this when the seller is paid
       const mine = settlements.filter((x) => x.paymentId === p.id);
       const payout = sum(mine.filter((x) => x.kind === SettlementKind.PAYOUT));
       const refund = sum(mine.filter((x) => x.kind === SettlementKind.REFUND));
@@ -66,13 +68,16 @@ export class LedgerService {
         [S.PROTECTED]: [BigInt(0), BigInt(0)],
         [S.DISPUTED]: [BigInt(0), BigInt(0)],
         [S.RELEASABLE]: [BigInt(0), BigInt(0)],
-        [S.RELEASED]: [amount, BigInt(0)],
+        [S.RELEASED]: [amount - fee, BigInt(0)],
         [S.REFUND_APPROVED]: [BigInt(0), amount],
         [S.REFUNDED]: [BigInt(0), amount],
       };
       const e = expected[p.protectionStatus];
       if (e && (payout !== e[0] || refund !== e[1])) bad(`Status ${p.protectionStatus} does not match the instructions sent (payout ${payout}, refund ${refund})`);
-      if (p.protectionStatus === S.PARTIALLY_RESOLVED && payout + refund !== amount) bad('A split must send out exactly the amount received');
+      if (p.protectionStatus === S.PARTIALLY_RESOLVED) {
+        const kept = feeOnRelease(p.platformFeeMinor, (amount - refund).toString(), p.amountMinor);
+        if (payout + refund + kept !== amount) bad('A split must account for exactly the amount received (payout + refund + PayTight fee)');
+      }
     }
 
     return {

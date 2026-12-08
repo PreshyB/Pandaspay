@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { PaymentProtectionStatus as S } from '../common/enums/payment-protection-status.enum';
 import { Payment } from '../payments/entities/payment.entity';
 import { Settlement, SettlementKind } from '../payments/entities/settlement.entity';
+import { netToSeller } from '../common/fees';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutAccount, PayoutRequest, PayoutRequestStatus } from './payout.entities';
 
@@ -66,7 +67,8 @@ export class PayoutsService {
     const t = { pending: BigInt(0), onHold: BigInt(0), eligible: BigInt(0), requested: BigInt(0), paidOut: BigInt(0), refunded: BigInt(0) };
     const items: Array<{ paymentId: string; orderId: string; amountMinor: string; bucket: string; at: Date }> = [];
     for (const p of payments) {
-      const amt = BigInt(p.amountMinor);
+      const gross = BigInt(p.amountMinor);
+      const amt = netToSeller(p.amountMinor, p.platformFeeMinor); // what the seller gets after PayTight's fees
       let bucket: string | null = null;
       switch (p.protectionStatus) {
         case S.PROTECTED:
@@ -96,13 +98,13 @@ export class PayoutsService {
           break;
         case S.REFUND_APPROVED:
         case S.REFUNDED:
-          t.refunded += amt;
+          t.refunded += gross;
           bucket = 'REFUNDED';
           break;
         default:
           break; // awaiting or declined payments are not sales yet
       }
-      if (bucket) items.push({ paymentId: p.id, orderId: p.orderId, amountMinor: p.amountMinor, bucket, at: p.updatedAt });
+      if (bucket) items.push({ paymentId: p.id, orderId: p.orderId, amountMinor: (bucket === 'REFUNDED' ? gross : amt).toString(), bucket, at: p.updatedAt });
     }
     return {
       currency: payments[0]?.currency ?? 'NGN',
@@ -136,7 +138,7 @@ export class PayoutsService {
     const eligible = payments.filter((p) => !taken.has(p.id));
     if (eligible.length === 0) throw new BadRequestException('Nothing is eligible for payout yet.');
 
-    const amount = eligible.reduce((n, p) => n + BigInt(p.amountMinor), BigInt(0));
+    const amount = eligible.reduce((n, p) => n + netToSeller(p.amountMinor, p.platformFeeMinor), BigInt(0));
     const created = await this.requests.save(
       this.requests.create({
         sellerId,

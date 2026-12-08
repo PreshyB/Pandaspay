@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, ForbiddenException } from '@nestjs/common';
+import { feeOnRelease } from '../common/fees';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Dispute, DisputeStatus } from './entities/dispute.entity';
@@ -232,13 +233,15 @@ export class DisputesService {
         PaymentProtectionStatus.PARTIALLY_RESOLVED,
       );
 
+      // PayTight keeps its fee in proportion to the part that goes to the seller.
+      const sellerPayoutMinor = (BigInt(input.releaseMinor) - feeOnRelease(payment.platformFeeMinor, input.releaseMinor, payment.amountMinor)).toString();
       const payoutKey = `payout:${dispute.paymentId}:PARTIALLY_RESOLVED:${disputeId}`;
       const refundKey = `refund:${dispute.paymentId}:PARTIALLY_RESOLVED:${disputeId}`;
 
       const payoutResult = await this.provider.sendPayoutInstruction({
         idempotencyKey: payoutKey,
         paymentProviderTransactionRef: payment.providerTransactionRef ?? payment.id,
-        amountMinor: input.releaseMinor,
+        amountMinor: sellerPayoutMinor,
         currency: payment.currency,
         sellerPayoutDestination: input.sellerPayoutDestination,
       });
@@ -254,7 +257,7 @@ export class DisputesService {
         settlementRepo.create({
           paymentId: dispute.paymentId,
           kind: SettlementKind.PAYOUT,
-          amountMinor: input.releaseMinor,
+          amountMinor: sellerPayoutMinor,
           idempotencyKey: payoutKey,
           providerInstructionRef: payoutResult.providerInstructionRef,
           dispositionGroupId,
@@ -268,7 +271,7 @@ export class DisputesService {
           dispositionGroupId,
         }),
       ]);
-      await this.ledger.record({ paymentId: dispute.paymentId, type: FinancialTransactionType.PAYOUT_INSTRUCTED, amountMinor: input.releaseMinor, currency: payment.currency, reference: payoutKey }, manager);
+      await this.ledger.record({ paymentId: dispute.paymentId, type: FinancialTransactionType.PAYOUT_INSTRUCTED, amountMinor: sellerPayoutMinor, currency: payment.currency, reference: payoutKey }, manager);
       await this.ledger.record({ paymentId: dispute.paymentId, type: FinancialTransactionType.REFUND_INSTRUCTED, amountMinor: input.refundMinor, currency: payment.currency, reference: refundKey }, manager);
 
       await manager.getRepository(PaymentEvent).save(

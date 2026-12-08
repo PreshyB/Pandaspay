@@ -79,7 +79,7 @@ export default function SellerPayoutsScreen() {
               <Text style={{ color: t.muted, fontSize: 12 }}>{d}</Text>
             </View>
           ))}
-          <Text style={{ color: t.muted, fontSize: 12, marginBottom: 14 }}>Amounts are order totals. PayTight’s fees haven’t been decided yet, so none are taken off in this test version.</Text>
+          <Text style={{ color: t.muted, fontSize: 12, marginBottom: 14 }}>Amounts are what you receive after PayTight’s 1% seller fee. The buyer’s 1% protection fee is paid on top and is not taken from you.</Text>
 
           <View style={card}>
             <Text style={[styles.h, { color: t.ink }]}>Get paid</Text>

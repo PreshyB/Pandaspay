@@ -27,6 +27,8 @@ describe('Order -> Payment Protection flow (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DB_SYNCHRONIZE = 'true';
+    process.env.PLATFORM_FEE_BUYER_BPS = '0'; // these checks use round amounts; fees are tested in safety.e2e-spec
+    process.env.PLATFORM_FEE_SELLER_BPS = '0';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();

@@ -24,6 +24,9 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DB_SYNCHRONIZE = 'true';
+    // The older checks below use round amounts, so fees are off for them. The 'fees' block switches them on.
+    process.env.PLATFORM_FEE_BUYER_BPS = '0';
+    process.env.PLATFORM_FEE_SELLER_BPS = '0';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -34,6 +37,8 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
   afterAll(async () => {
     delete process.env.AUTH_ENFORCED;
     delete process.env.ADMIN_EMAILS;
+    delete process.env.PLATFORM_FEE_BUYER_BPS;
+    delete process.env.PLATFORM_FEE_SELLER_BPS;
     await app.close();
   });
 
@@ -176,6 +181,68 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
     expect(seen.body.sellerResponse).toContain('Shipped on Monday');
     // An admin can still decide an under-review dispute.
     await api().patch(`/disputes/${opened.body.id}/resolve-buyer`).send({ resolvedById: 'admin', notes: 'Refund the buyer' }).expect(200);
+  });
+
+  describe('fees: 1% on the buyer and 1% on the seller', () => {
+    beforeAll(() => {
+      process.env.PLATFORM_FEE_BUYER_BPS = '100';
+      process.env.PLATFORM_FEE_SELLER_BPS = '100';
+    });
+    afterAll(() => {
+      process.env.PLATFORM_FEE_BUYER_BPS = '0';
+      process.env.PLATFORM_FEE_SELLER_BPS = '0';
+    });
+
+    it('publishes the fees and the window', async () => {
+      const res = await api().get('/public-config').expect(200);
+      expect(res.body).toEqual({ buyerFeeBps: 100, sellerFeeBps: 100, protectionWindowHours: 24 });
+    });
+
+    it('adds the buyer fee to the total, takes the seller fee from the payout, and the books still reconcile', async () => {
+      const { seller, paymentId, orderId } = await protectedPayment(); // goods N5,000
+      const order = (await api().get(`/orders/${orderId}`).expect(200)).body;
+      expect(order.buyerFeeMinor).toBe('5000');
+      expect(order.sellerFeeMinor).toBe('5000');
+      expect(order.totalMinor).toBe('505000');
+      const pay = await ds.getRepository(Payment).findOneByOrFail({ id: paymentId });
+      expect(pay.amountMinor).toBe('505000');
+      expect(pay.platformFeeMinor).toBe('10000');
+
+      await payments.markReleasable(paymentId);
+      const before = await api().get(`/payouts/seller/${seller.id}/summary`).expect(200);
+      expect(before.body.eligibleMinor).toBe('495000'); // goods minus the seller's 1% only
+      await payments.release(paymentId, { bankAccount: 'x' });
+      const sent = await settlements(paymentId);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].amountMinor).toBe('495000');
+
+      const rec = await api().get('/ledger/reconciliation').expect(200);
+      expect((rec.body.issues as Array<{ paymentId: string }>).filter((i) => i.paymentId === paymentId)).toEqual([]);
+    });
+
+    it('a full refund returns everything the buyer paid, fee included', async () => {
+      const { paymentId } = await protectedPayment();
+      await payments.approveRefundForCancellation(paymentId, 'BUYER', 'test');
+      const sent = await settlements(paymentId);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].amountMinor).toBe('505000');
+    });
+
+    it('a split keeps PayTight\'s fee in proportion to the part paid to the seller', async () => {
+      const { buyer, paymentId } = await protectedPayment();
+      const opened = await api().post('/disputes').send({ paymentId, openedById: buyer.id, reason: 'Damaged' }).expect(201);
+      await api()
+        .patch(`/disputes/${opened.body.id}/resolve-split`)
+        .send({ resolvedById: 'admin', releaseMinor: '200000', refundMinor: '305000', sellerPayoutDestination: {} })
+        .expect(200);
+      const sent = await settlements(paymentId);
+      const payout = sent.find((x) => x.kind === 'PAYOUT')!;
+      const refund = sent.find((x) => x.kind === 'REFUND')!;
+      expect(refund.amountMinor).toBe('305000');
+      expect(payout.amountMinor).toBe('196040'); // 200,000 minus 10,000 x 200,000 / 505,000, rounded down
+      const rec = await api().get('/ledger/reconciliation').expect(200);
+      expect((rec.body.issues as Array<{ paymentId: string }>).filter((i) => i.paymentId === paymentId)).toEqual([]);
+    });
   });
 
   describe('payment method', () => {

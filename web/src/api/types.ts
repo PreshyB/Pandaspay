@@ -81,6 +81,10 @@ export interface Order {
   items: OrderItem[];
   status: OrderStatus;
   totalMinor: string;
+  /** PayTight protection fee included in the total (buyer side). */
+  buyerFeeMinor?: string;
+  /** PayTight fee taken from the seller's payout. */
+  sellerFeeMinor?: string;
   currency: string;
   deliveryConfirmedBy?: 'BUYER' | 'COURIER' | 'AUTO_TIMEOUT';
   deliveryFeeMinor?: string;

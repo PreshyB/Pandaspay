@@ -116,7 +116,7 @@ export default function SellerFundsPage() {
               </div>
             ))}
           </div>
-          <p className="gs__fine">Amounts are order totals. PayTight's fees haven't been decided yet, so none are taken off in this test version.</p>
+          <p className="gs__fine">Amounts are what you receive after PayTight's 1% seller fee. The buyer's 1% protection fee is paid on top and is not taken from you.</p>
 
           <section className="panel" style={{ marginTop: '1.5rem' }}>
             <h2>Get paid</h2>
