@@ -5,6 +5,8 @@ import type { Dispute } from '../api/types';
 import { StatusBadges } from '../components/StatusBadges';
 import { formatMoney } from '../lib/money';
 import { AdminBanner, ageOf, DISPUTE_LABEL } from './AdminDisputesPage';
+import { useAccount } from '../lib/account';
+import { setTestAdminName, testAdminName } from '../lib/adminActor';
 
 type Choice = 'seller' | 'buyer' | 'split';
 
@@ -17,6 +19,8 @@ export default function AdminDisputePage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAccount();
+  const [actor, setActor] = useState(testAdminName());
 
   const load = useCallback(() => {
     api
@@ -54,6 +58,20 @@ export default function AdminDisputePage() {
     split: `Pay the seller ${money(release)} and refund the buyer ${money(refund)}.`,
   };
   const ready = notes.trim().length >= 10;
+
+  async function secondStep(kind: 'approve' | 'reject') {
+    setBusy(true);
+    setError(null);
+    try {
+      if (kind === 'approve') await api.approveRefund(d!.id);
+      else await api.rejectRefund(d!.id, notes.trim() || 'Turned down by the second approver');
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function decide() {
     setBusy(true);
@@ -159,6 +177,33 @@ export default function AdminDisputePage() {
               )}
               {d.resolutionNotes && <p className="muted">"{d.resolutionNotes}"</p>}
             </>
+) : d.pendingDecision ? (
+            <>
+              <h2>Waiting for a second approver</h2>
+              <p>
+                <strong>{d.pendingDecision.kind === 'BUYER' ? `Refund ${money(d.pendingDecision.refundMinor)} to the buyer` : `Pay the seller ${money(d.pendingDecision.releaseMinor ?? '0')} and refund the buyer ${money(d.pendingDecision.refundMinor)}`}</strong>
+              </p>
+              <p className="muted">
+                Proposed by <span className="mono">{d.pendingDecision.proposedById.slice(0, 12)}</span> {ageOf(d.pendingDecision.proposedAt)} ago. Refunds this large need a second, different admin. Nothing has been sent yet.
+              </p>
+              {d.pendingDecision.notes && <p className="muted">"{d.pendingDecision.notes}"</p>}
+              {!user && (
+                <div className="field">
+                  <label htmlFor="actor">Acting as (test mode)</label>
+                  <input id="actor" value={actor} onChange={(e) => { setActor(e.target.value); setTestAdminName(e.target.value); }} />
+                  <p className="field__hint">Use a different name from the proposer to approve.</p>
+                </div>
+              )}
+              {error && <p className="error">{error}</p>}
+              {user?.id === d.pendingDecision.proposedById || (!user && actor.trim() === d.pendingDecision.proposedById) ? (
+                <p className="notice notice--amber">You proposed this refund, so a different admin has to approve it.</p>
+              ) : (
+                <div className="row">
+                  <button className="btn" disabled={busy} onClick={() => secondStep('approve')}>{busy ? 'Working…' : 'Approve refund'}</button>
+                  <button className="btn btn--outline" disabled={busy} onClick={() => secondStep('reject')}>Turn down</button>
+                </div>
+              )}
+            </>
           ) : (
             <>
               <h2>Your decision</h2>
@@ -214,7 +259,13 @@ export default function AdminDisputePage() {
                   </div>
                 </div>
               )}
-              <p className="gs__fine">Test mode: a second approver (maker-checker) isn't built yet.</p>
+              {!user && (
+                <div className="field">
+                  <label htmlFor="actor2">Acting as (test mode)</label>
+                  <input id="actor2" value={actor} onChange={(e) => { setActor(e.target.value); setTestAdminName(e.target.value); }} />
+                </div>
+              )}
+              <p className="gs__fine">Refunds above ₦100,000 need a second, different admin to approve before anything is sent.</p>
             </>
           )}
         </aside>

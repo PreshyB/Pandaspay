@@ -1,4 +1,5 @@
 import { authHeaders } from '../lib/session';
+import { testAdminName } from '../lib/adminActor';
 import type { CreateOrderResponse, Dispute, DeliveryOption, DeliverySpeed, DeliveryZone, Order, Payment, Product, SellerDelivery } from './types';
 
 /** Address of a product photo, for use in <img src>. */
@@ -66,7 +67,7 @@ export const api = {
     decision: { kind: 'seller' | 'buyer' } | { kind: 'split'; releaseMinor: string; refundMinor: string },
     notes: string,
   ) => {
-    const body: Record<string, unknown> = { resolvedById: 'admin-test', notes };
+    const body: Record<string, unknown> = { resolvedById: testAdminName(), notes };
     if (decision.kind === 'split') {
       body.releaseMinor = decision.releaseMinor;
       body.refundMinor = decision.refundMinor;
@@ -74,6 +75,11 @@ export const api = {
     }
     return request<Dispute>(`/disputes/${id}/resolve-${decision.kind}`, { method: 'PATCH', body: JSON.stringify(body) });
   },
+
+  approveRefund: (id: string) =>
+    request<Dispute>(`/disputes/${id}/approve-refund`, { method: 'PATCH', body: JSON.stringify({ resolvedById: testAdminName() }) }),
+  rejectRefund: (id: string, notes: string) =>
+    request<Dispute>(`/disputes/${id}/reject-refund`, { method: 'PATCH', body: JSON.stringify({ resolvedById: testAdminName(), notes }) }),
 
   getProductBySlug: (slug: string) => request<Product>(`/products/${slug}`),
 

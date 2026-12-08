@@ -123,6 +123,15 @@ export interface Dispute {
   sellerResponseDueAt?: string | null;
   sellerResponse?: string | null;
   sellerRespondedAt?: string | null;
+  /** A refund above the second-approval limit waiting for a different admin. */
+  pendingDecision?: {
+    kind: 'BUYER' | 'SPLIT';
+    releaseMinor?: string;
+    refundMinor: string;
+    notes?: string;
+    proposedById: string;
+    proposedAt: string;
+  } | null;
   createdAt: string;
   payment: Payment | null;
   order: Order | null;

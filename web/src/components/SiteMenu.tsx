@@ -101,6 +101,9 @@ export function SiteMenu() {
             <>
               <div className="menu__sep" />
               <p className="menu__group">Admin{user ? '' : ' (test)'}</p>
+              <Link className="menu__item" to="/admin">
+                Overview
+              </Link>
               <Link className="menu__item" to="/admin/sellers">
                 Seller applications
               </Link>
@@ -112,6 +115,12 @@ export function SiteMenu() {
               </Link>
               <Link className="menu__item" to="/admin/disputes">
                 Disputes
+              </Link>
+              <Link className="menu__item" to="/admin/webhooks">
+                Webhook events
+              </Link>
+              <Link className="menu__item" to="/admin/audit">
+                Audit log
               </Link>
             </>
           )}

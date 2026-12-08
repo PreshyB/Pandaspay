@@ -1703,7 +1703,7 @@ form .notice,
 .queue__row:first-child { border-top: 0; }
 .queue__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.9rem; }
 .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.dot--alert { background: var(--alert); } .dot--amber { background: var(--amber); } .dot--primary { background: var(--primary); }
+.dot--ok { background: var(--protected); } .dot--alert { background: var(--alert); } .dot--amber { background: var(--amber); } .dot--primary { background: var(--primary); }
 
 .bars { display: flex; align-items: flex-end; gap: 0.6rem; height: 190px; padding: 1.1rem 1.2rem 0.9rem; }
 .bars__col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.3rem; }
