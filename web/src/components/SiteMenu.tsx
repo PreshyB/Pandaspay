@@ -122,6 +122,9 @@ export function SiteMenu() {
               <Link className="menu__item" to="/admin/audit">
                 Audit log
               </Link>
+              <Link className="menu__item" to="/admin/sessions">
+                Active sign-ins
+              </Link>
             </>
           )}
 
@@ -138,6 +141,9 @@ export function SiteMenu() {
             <>
               <div className="menu__sep" />
               <p className="menu__group">Signed in as {user.fullName}</p>
+              <Link className="menu__item" to="/security">
+                Security
+              </Link>
               <button type="button" className="menu__item" onClick={signOutAccount}>
                 Sign out
               </button>

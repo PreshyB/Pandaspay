@@ -21,6 +21,8 @@ import CheckoutPage from './pages/CheckoutPage';
 import AdminSellersPage from './pages/AdminSellersPage';
 import SellerFundsPage from './pages/SellerFundsPage';
 import AdminOverviewPage from './pages/AdminOverviewPage';
+import AdminSessionsPage from './pages/AdminSessionsPage';
+import SecurityPage from './pages/SecurityPage';
 import AdminWebhooksPage from './pages/AdminWebhooksPage';
 import AdminAuditPage from './pages/AdminAuditPage';
 import AdminPayoutsPage from './pages/AdminPayoutsPage';
@@ -87,6 +89,8 @@ export default function App() {
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/admin" element={<AdminOverviewPage />} />
+          <Route path="/admin/sessions" element={<AdminSessionsPage />} />
+          <Route path="/security" element={<SecurityPage />} />
           <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
           <Route path="/admin/audit" element={<AdminAuditPage />} />
           <Route path="/admin/sellers" element={<AdminSellersPage />} />

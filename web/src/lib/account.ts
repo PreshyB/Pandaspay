@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createUser, getMe, type User } from '../api/users';
+import { createUser, getMe, logoutRequest, type User } from '../api/users';
 import { getToken, SESSION_EVENT, setToken } from './session';
 
 /**
@@ -19,7 +19,8 @@ export function signInWithToken(token: string) {
 }
 
 export function signOutAccount() {
-  setToken(null);
+  // End the sign-in on the server too, so a copied token stops working, then forget it here.
+  void logoutRequest().finally(() => setToken(null));
 }
 
 export function useAccount() {

@@ -14,6 +14,8 @@ export interface User {
   email: string;
   fullName: string;
   roles: string[];
+  /** Whether this account has a password (false until one is set with an emailed code). */
+  hasPassword?: boolean;
   sellerStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   sellerApplication?: SellerApplication | null;
   sellerReviewNote?: string | null;
@@ -68,6 +70,31 @@ export async function verifyCode(email: string, code: string): Promise<{ token: 
   });
   if (!res.ok) throw await failure(res, 'That code is not right or has expired.');
   return res.json();
+}
+
+export async function loginWithPassword(email: string, password: string): Promise<{ token: string; user: User }> {
+  const res = await fetch(`${BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw await failure(res, 'That email and password do not match.');
+  return res.json();
+}
+
+/** Creates the password for a new account, or resets a forgotten one, using the emailed code. Signs in. */
+export async function setPasswordWithCode(email: string, code: string, password: string): Promise<{ token: string; user: User }> {
+  const res = await fetch(`${BASE}/auth/set-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, password }),
+  });
+  if (!res.ok) throw await failure(res, 'We could not set that password. Check the code and try again.');
+  return res.json();
+}
+
+export async function logoutRequest(): Promise<void> {
+  await fetch(`${BASE}/auth/logout`, { method: 'POST', headers: authHeaders() }).catch(() => undefined);
 }
 
 export async function getMe(): Promise<User | null> {
@@ -186,3 +213,33 @@ export interface Reconciliation {
 }
 
 export const getReconciliation = () => call<Reconciliation>('/ledger/reconciliation', undefined, 'Could not run the check.');
+
+export interface MySession {
+  id: string;
+  method: string;
+  device: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+export async function listMySessions(): Promise<MySession[]> {
+  const res = await fetch(`${BASE}/auth/sessions`, { headers: authHeaders() });
+  if (!res.ok) throw await failure(res, 'Could not load your sign-ins.');
+  return res.json();
+}
+
+export async function endMySession(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/auth/sessions/${id}/revoke`, { method: 'POST', headers: authHeaders() });
+  if (!res.ok) throw await failure(res, 'Could not end that sign-in.');
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${BASE}/auth/change-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!res.ok) throw await failure(res, 'We could not change your password.');
+}

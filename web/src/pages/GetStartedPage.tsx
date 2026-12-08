@@ -30,7 +30,7 @@ export default function GetStartedPage() {
 
   if (loading) return <p className="muted">Loading…</p>;
 
-  if (!user && justCreated) return <CodeStep email={email.trim()} />;
+  if (!user && justCreated) return <CodeStep email={email.trim()} mode="create" />;
 
   if (user) {
     return (
@@ -133,7 +133,7 @@ export default function GetStartedPage() {
           {busy ? 'Creating account…' : 'Create account'}
         </button>
         <p className="gs__fine">
-          We'll email you a code to confirm it's you. Already have an account? <Link to="/sign-in">Sign in</Link>
+          We'll email you a code to confirm it's you, then you choose a password. Already have an account? <Link to="/sign-in">Sign in</Link>
         </p>
       </form>
     </div>

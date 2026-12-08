@@ -56,7 +56,23 @@ export interface AuditRow {
   createdAt: string;
 }
 
+export interface SessionRow {
+  id: string;
+  userId: string;
+  email: string | null;
+  fullName: string | null;
+  roles: string[];
+  method: string;
+  device: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+}
+
 export const adminApi = {
+  sessions: (adminsOnly: boolean) => call<SessionRow[]>(`/admin/sessions${adminsOnly ? '?admins=true' : ''}`),
+  revokeSession: (id: string) => call<{ ok: boolean }>(`/admin/sessions/${id}/revoke`, { method: 'POST' }),
+  signOutEverywhere: (userId: string) => call<{ ok: boolean; ended: number }>(`/admin/users/${userId}/revoke-sessions`, { method: 'POST' }),
   overview: () => call<Overview>('/admin/overview'),
   webhooks: (view: 'failed' | 'all') => call<WebhookRow[]>(`/admin/webhooks?view=${view}`),
   replayWebhook: (id: string) => call<WebhookRow>(`/admin/webhooks/${id}/replay`, { method: 'POST' }),

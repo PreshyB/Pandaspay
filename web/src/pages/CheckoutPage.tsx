@@ -148,7 +148,7 @@ export default function CheckoutPage() {
           ))}
         </ol>
 
-        {step === 0 && needsCode && <CodeStep email={email.trim()} />}
+        {step === 0 && needsCode && <CodeStep email={email.trim()} mode="create" />}
 
         {step === 0 && !needsCode && (
           <form onSubmit={signUp}>
