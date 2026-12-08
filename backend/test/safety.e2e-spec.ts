@@ -550,6 +550,120 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
       await api().post('/sellers/apply').set('Authorization', `Bearer ${badToken}`).send({ businessName: 'Bad Store', storeState: 'Lagos', idType: 'NIN', idLast4: '12345678' }).expect(400);
     });
 
+    describe('email and password sign-in, and sessions', () => {
+      const GOOD = 'correct horse 9';
+
+      /** A new account with a password, set the way a real person does it: an emailed code proves the email. */
+      async function accountWithPassword(label: string) {
+        const u = await newUser(label);
+        const code = (await api().post('/auth/request-code').send({ email: u.email }).expect(201)).body.devCode as string;
+        const set = await api().post('/auth/set-password').send({ email: u.email, code, password: GOOD }).expect(201);
+        return { ...u, token: set.body.token as string };
+      }
+      const asUser = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+      it('a new account has no password until the emailed code sets one; then password sign-in works', async () => {
+        const u = await newUser('pwnew');
+        await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(401); // nothing set yet
+        const code = (await api().post('/auth/request-code').send({ email: u.email }).expect(201)).body.devCode as string;
+        const set = await api().post('/auth/set-password').send({ email: u.email, code, password: GOOD }).expect(201);
+        expect(JSON.stringify(set.body)).not.toMatch(/passwordHash|scrypt/);
+        const me = await api().get('/auth/me').set(asUser(set.body.token)).expect(200);
+        expect(me.body.hasPassword).toBe(true);
+        expect(JSON.stringify(me.body)).not.toMatch(/passwordHash|scrypt|failedLogins/);
+
+        await api().post('/auth/login').send({ email: u.email, password: 'wrong password 1' }).expect(401);
+        const ok = await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(201);
+        expect(ok.body.user.email).toBe(u.email);
+        expect(JSON.stringify(ok.body)).not.toMatch(/passwordHash|scrypt/);
+        await api().post('/auth/login').send({ email: 'nobody@example.com', password: GOOD }).expect(401); // same answer for an unknown email
+        // The emailed-code sign-in still works for the same account.
+        await login(u.email);
+      });
+
+      it('refuses weak passwords and a code that is wrong', async () => {
+        const u = await newUser('pwweak');
+        const code = (await api().post('/auth/request-code').send({ email: u.email }).expect(201)).body.devCode as string;
+        for (const bad of ['short', 'password', '11111111', u.email.split('@')[0] + '123']) {
+          await api().post('/auth/set-password').send({ email: u.email, code, password: bad }).expect(400);
+        }
+        await api().post('/auth/set-password').send({ email: u.email, code: '000000', password: GOOD }).expect(401);
+        // The right code still works afterwards: weak-password attempts do not use it up.
+        await api().post('/auth/set-password').send({ email: u.email, code, password: GOOD }).expect(201);
+      });
+
+      it('locks the account after five wrong passwords, even for the right one', async () => {
+        const u = await accountWithPassword('pwlock');
+        for (let i = 0; i < 5; i++) await api().post('/auth/login').send({ email: u.email, password: 'nope nope 1' }).expect(401);
+        await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(429);
+        // A reset by emailed code is still the way back in.
+        const code = (await api().post('/auth/request-code').send({ email: u.email }).expect(201)).body.devCode as string;
+        await api().post('/auth/set-password').send({ email: u.email, code, password: 'a new passphrase 7' }).expect(201);
+        await api().post('/auth/login').send({ email: u.email, password: 'a new passphrase 7' }).expect(201);
+      });
+
+      it('lists your sign-ins, lets you end one, and signing out stops the token', async () => {
+        const u = await accountWithPassword('pwsess');
+        const second = (await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(201)).body.token as string;
+        const list = await api().get('/auth/sessions').set(asUser(u.token)).expect(200);
+        expect(list.body.length).toBeGreaterThanOrEqual(2);
+        expect(list.body.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
+
+        const other = list.body.find((s: { current: boolean }) => !s.current);
+        await api().post(`/auth/sessions/${other.id}/revoke`).set(asUser(u.token)).expect(201);
+        await api().get('/auth/me').set(asUser(second)).expect(401); // the ended session no longer works
+        await api().get('/auth/me').set(asUser(u.token)).expect(200);
+
+        await api().post('/auth/logout').set(asUser(u.token)).expect(201);
+        await api().get('/auth/me').set(asUser(u.token)).expect(401);
+      });
+
+      it('nobody can end someone else\'s session', async () => {
+        const a = await accountWithPassword('pwa');
+        const b = await accountWithPassword('pwb');
+        const aList = await api().get('/auth/sessions').set(asUser(a.token)).expect(200);
+        await api().post(`/auth/sessions/${aList.body[0].id}/revoke`).set(asUser(b.token)).expect(404);
+        await api().get('/auth/me').set(asUser(a.token)).expect(200);
+      });
+
+      it('changing the password ends every other sign-in but keeps this one', async () => {
+        const u = await accountWithPassword('pwchange');
+        const other = (await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(201)).body.token as string;
+        await api().post('/auth/change-password').set(asUser(u.token)).send({ currentPassword: 'not it at all 1', newPassword: 'another passphrase 3' }).expect(401);
+        await api().post('/auth/change-password').set(asUser(u.token)).send({ currentPassword: GOOD, newPassword: 'short' }).expect(400);
+        await api().post('/auth/change-password').set(asUser(u.token)).send({ currentPassword: GOOD, newPassword: 'another passphrase 3' }).expect(201);
+        await api().get('/auth/me').set(asUser(other)).expect(401);
+        await api().get('/auth/me').set(asUser(u.token)).expect(200);
+        await api().post('/auth/login').send({ email: u.email, password: GOOD }).expect(401); // the old password is gone
+        await api().post('/auth/login').send({ email: u.email, password: 'another passphrase 3' }).expect(201);
+      });
+
+      it('admins can see who is signed in and end a session; others cannot', async () => {
+        const admin = await newUser('sessboss');
+        process.env.ADMIN_EMAILS = admin.email;
+        const adminToken = await login(admin.email);
+        const victim = await accountWithPassword('sessvictim');
+
+        await api().get('/admin/sessions').set(asUser(victim.token)).expect(403);
+        const all = await api().get('/admin/sessions').set(asUser(adminToken)).expect(200);
+        const mine = (all.body as Array<{ id: string; userId: string; email: string }>).filter((s) => s.userId === victim.id);
+        expect(mine.length).toBeGreaterThan(0);
+        expect(mine[0].email).toBe(victim.email);
+
+        const admins = await api().get('/admin/sessions').query({ admins: 'true' }).set(asUser(adminToken)).expect(200);
+        expect((admins.body as Array<{ userId: string }>).some((s) => s.userId === admin.id)).toBe(true);
+        expect((admins.body as Array<{ userId: string }>).some((s) => s.userId === victim.id)).toBe(false);
+
+        await api().post(`/admin/sessions/${mine[0].id}/revoke`).set(asUser(adminToken)).expect(201);
+        await api().get('/auth/me').set(asUser(victim.token)).expect(401);
+
+        const again = (await api().post('/auth/login').send({ email: victim.email, password: GOOD }).expect(201)).body.token as string;
+        await api().post(`/admin/users/${victim.id}/revoke-sessions`).set(asUser(victim.token)).expect(401); // that old token is already dead
+        await api().post(`/admin/users/${victim.id}/revoke-sessions`).set(asUser(adminToken)).expect(201);
+        await api().get('/auth/me').set(asUser(again)).expect(401);
+      });
+    });
+
     it('rejects requests with no token or a bad token', async () => {
       await api().get('/orders?buyerId=someone').expect(401);
       await api().get('/orders?buyerId=someone').set('Authorization', 'Bearer not.a.token').expect(401);

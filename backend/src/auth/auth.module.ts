@@ -6,9 +6,10 @@ import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { LoginCode } from './login-code.entity';
+import { AuthSession } from './session.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, LoginCode])],
+  imports: [TypeOrmModule.forFeature([User, LoginCode, AuthSession])],
   controllers: [AuthController],
   providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
   exports: [AuthService],

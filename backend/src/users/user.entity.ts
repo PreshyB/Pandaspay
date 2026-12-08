@@ -50,6 +50,13 @@ export class User {
   @Column({ nullable: true, select: false })
   passwordHash?: string;
 
+  /** Wrong passwords in a row. After 5 the account is locked for 15 minutes. Never sent to clients. */
+  @Column({ type: 'int', default: 0, select: false })
+  failedLogins: number;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  lockedUntil?: Date | null;
+
   /** Seller activation: NONE -> PENDING (applied) -> APPROVED or REJECTED (admin). SELLER role is added only on approval. */
   @Column({ type: 'varchar', default: SellerStatus.NONE })
   sellerStatus: SellerStatus;

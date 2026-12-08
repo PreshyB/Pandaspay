@@ -4,6 +4,8 @@ import { UserRole } from '../users/user.entity';
 export interface AuthUser {
   id: string;
   roles: UserRole[];
+  /** The sign-in this request belongs to. */
+  sessionId?: string;
 }
 
 export const IS_PUBLIC = 'auth:public';
