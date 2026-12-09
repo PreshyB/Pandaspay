@@ -60,6 +60,12 @@ async function request<T>(path: string, init?: RequestInit, fallback = 'Somethin
 export const api = {
   getPublicConfig: () => request<{ buyerFeeBps: number; sellerFeeBps: number; protectionWindowHours: number }>('/public-config'),
 
+  /** Real, in-stock listings that have a photo, newest first. Public. */
+  getFeatured: (limit = 8) =>
+    request<{ id: string; slug: string; title: string; priceMinor: string; currency: string; images: { id: string; position: number }[] }[]>(
+      `/products/featured?limit=${limit}`,
+    ),
+
   listProductsBySeller: (sellerId: string) => request<Product[]>(`/products?sellerId=${encodeURIComponent(sellerId)}`),
 
   fundsSummary: (sellerId: string) => request<FundsSummary>(`/payouts/seller/${sellerId}/summary`),

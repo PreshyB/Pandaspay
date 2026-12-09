@@ -41,6 +41,13 @@ export class ProductsController {
     return [];
   }
 
+  /** Real products for the welcome screens. Declared before :slug. */
+  @Public()
+  @Get('featured')
+  featured(@Query('limit') limit?: string) {
+    return this.productsService.featured(limit ? Number(limit) || 8 : 8);
+  }
+
   /** Photos are public: they appear on the shareable product page. Declared before :slug. */
   @Public()
   @Get('images/:imageId')

@@ -420,6 +420,28 @@ describe('Money safety, permissions and reconciliation (e2e)', () => {
       await api().get(`/products/images/${up.body.id}`).expect(404);
     });
 
+    it('features only in-stock products that have a photo', async () => {
+      const seller = await newUser('showcase');
+      await ds.getRepository(User).update(seller.id, { roles: [UserRole.BUYER, UserRole.SELLER] });
+      const make = async (title: string, stockQuantity: number, withPhoto: boolean) => {
+        const p = await api().post('/products').send({ sellerId: seller.id, title, priceMinor: '250000', stockQuantity }).expect(201);
+        if (withPhoto) await api().post(`/products/${p.body.id}/images`).attach('file', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(201);
+        return p.body as { id: string; slug: string };
+      };
+      const good = await make('Featured shoe', 3, true);
+      await make('No photo', 3, false);
+      await make('Sold out', 0, true);
+
+      const res = await api().get('/products/featured?limit=20').expect(200);
+      const slugs = (res.body as { slug: string; images: { id: string }[] }[]).map((p) => p.slug);
+      expect(slugs).toContain(good.slug);
+      const titles = (res.body as { title: string }[]).map((p) => p.title);
+      expect(titles).not.toContain('No photo');
+      expect(titles).not.toContain('Sold out');
+      expect((res.body as { images: unknown[] }[]).every((p) => p.images.length > 0)).toBe(true);
+      expect(JSON.stringify(res.body)).not.toContain('"data"');
+    });
+
     it('refuses files that are not real photos, whatever they are called', async () => {
       const { product } = await sellerWithProduct();
       await api().post(`/products/${product.id}/images`).attach('file', Buffer.from('<svg onload=alert(1)></svg>'), { filename: 'a.png', contentType: 'image/png' }).expect(400);

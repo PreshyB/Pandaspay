@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +14,9 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { useTokens } from '../theme/tokens';
-import ThemeSelector from '../components/ThemeSelector';
+import ThemeFab from '../components/ThemeFab';
+import { api, imageUrl } from '../api/client';
+import { formatMoney } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
@@ -25,20 +28,32 @@ const SOCIALS = [
   { name: 'X', letter: 'X', color: '#161226' },
 ];
 
-type Slide =
-  | { kind: 'product'; emoji: string; store: string; name: string; price: string }
-  | { kind: 'how'; n: string; title: string; body: string; emoji: string };
+type Featured = Awaited<ReturnType<typeof api.getFeatured>>[number];
 
-/** Example products and the how-it-works steps, sliding sideways one after another. */
-const SLIDES: Slide[] = [
-  { kind: 'product', emoji: '👟', store: 'Example store', name: 'Premium Sneakers', price: '₦85,000' },
-  { kind: 'product', emoji: '👜', store: 'Example store', name: 'Leather Handbag', price: '₦48,500' },
+type Slide =
+  | { kind: 'product'; product: Featured }
+  | { kind: 'how'; n: string; title: string; body: string; emoji: string }
+  | { kind: 'sell' };
+
+const HOW: Extract<Slide, { kind: 'how' }>[] = [
   { kind: 'how', n: '1', emoji: '🔒', title: 'Pay into protection', body: 'Your payment is verified and held under PayTight’s protection terms, not sent straight to the seller.' },
-  { kind: 'product', emoji: '⌚', store: 'Example store', name: 'Classic Watch', price: '₦120,000' },
   { kind: 'how', n: '2', emoji: '📦', title: 'Seller ships', body: 'The seller sees the order is paid, so they can ship with confidence.' },
-  { kind: 'product', emoji: '🎧', store: 'Example store', name: 'Wireless Headphones', price: '₦36,000' },
   { kind: 'how', n: '3', emoji: '✅', title: 'Confirm delivery', body: 'Once it arrives and the protection window ends, the seller is paid. If something is wrong, report it and the money stays put.' },
 ];
+
+/** Real listings first-class, with the how-it-works steps woven in between. No made-up products. */
+function buildSlides(products: Featured[]): Slide[] {
+  const out: Slide[] = [];
+  const queue = [...products];
+  for (const h of HOW) {
+    const p = queue.shift();
+    if (p) out.push({ kind: 'product', product: p });
+    out.push(h);
+  }
+  for (const p of queue) out.push({ kind: 'product', product: p });
+  if (!products.length) out.push({ kind: 'sell' });
+  return out;
+}
 
 const ADVANCE_MS = 3200;
 
@@ -51,6 +66,17 @@ export default function WelcomeScreen({ navigation }: Props) {
   const scroller = useRef<ScrollView>(null);
   const dragging = useRef(false);
   const indexRef = useRef(0);
+  const [featured, setFeatured] = useState<Featured[]>([]);
+  const slides = useMemo(() => buildSlides(featured), [featured]);
+
+  // Real listings from sellers; if the server is unreachable or there are none, only the steps show.
+  useEffect(() => {
+    let live = true;
+    api.getFeatured(8).then((r) => live && setFeatured(r)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const pageW = width - 40; // 20px gutter each side
   const gap = 12;
@@ -60,23 +86,24 @@ export default function WelcomeScreen({ navigation }: Props) {
   useEffect(() => {
     const id = setInterval(() => {
       if (dragging.current) return;
-      const next = (indexRef.current + 1) % SLIDES.length;
+      const next = (indexRef.current + 1) % slides.length;
       indexRef.current = next;
       setIndex(next);
       scroller.current?.scrollTo({ x: next * step, animated: true });
     }, ADVANCE_MS);
     return () => clearInterval(id);
-  }, [step]);
+  }, [step, slides.length]);
 
   const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     dragging.current = false;
     const i = Math.round(e.nativeEvent.contentOffset.x / step);
-    const clamped = Math.max(0, Math.min(SLIDES.length - 1, i));
+    const clamped = Math.max(0, Math.min(slides.length - 1, i));
     indexRef.current = clamped;
     setIndex(clamped);
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: t.paper }}>
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <View style={[styles.mark, { backgroundColor: t.primary }]}>
@@ -86,10 +113,6 @@ export default function WelcomeScreen({ navigation }: Props) {
           <Text style={[styles.brand, { color: t.ink }]}>PayTight</Text>
           <Text style={[styles.tagline, { color: t.muted }]}>Social commerce. Safe payments. Real people.</Text>
         </View>
-      </View>
-
-      <View style={styles.themeRow}>
-        <ThemeSelector />
       </View>
 
       <Text style={[styles.eyebrow, { color: t.muted }]}>FROM INSTAGRAM, WHATSAPP, TIKTOK AND MORE</Text>
@@ -120,36 +143,40 @@ export default function WelcomeScreen({ navigation }: Props) {
           // A slow drag may not trigger momentum; settle the index here too.
           dragging.current = false;
           const i = Math.round(e.nativeEvent.contentOffset.x / step);
-          const clamped = Math.max(0, Math.min(SLIDES.length - 1, i));
+          const clamped = Math.max(0, Math.min(slides.length - 1, i));
           indexRef.current = clamped;
           setIndex(clamped);
         }}
         scrollEventThrottle={16}
       >
-        {SLIDES.map((s, i) => (
+        {slides.map((s, i) => (
           <View key={i} style={[styles.card, { width: pageW, backgroundColor: t.surface, borderColor: t.line }]}>
             {s.kind === 'product' ? (
-              <>
+              <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate('Product', { slug: s.product.slug })} accessibilityRole="button" accessibilityLabel={`View ${s.product.title}`}>
                 <View style={[styles.cardArt, { backgroundColor: t.primarySoft }]}>
+                  <Image
+                    source={{ uri: imageUrl([...s.product.images].sort((x, y) => x.position - y.position)[0].id) }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                  />
                   <View style={[styles.pill, { backgroundColor: t.surface }]}>
-                    <Text style={[styles.pillText, { color: t.ink }]}>EXAMPLE PRODUCT</Text>
+                    <Text style={[styles.pillText, { color: t.ink }]}>LISTED BY A SELLER</Text>
                   </View>
-                  <Text style={styles.cardEmoji}>{s.emoji}</Text>
                 </View>
                 <View style={styles.cardBody}>
-                  <Text style={[styles.store, { color: t.muted }]}>{s.store.toUpperCase()}</Text>
-                  <Text style={[styles.productName, { color: t.ink }]}>{s.name}</Text>
-                  <Text style={[styles.price, { color: t.ink }]}>{s.price}</Text>
+                  <Text style={[styles.productName, { color: t.ink }]} numberOfLines={2}>{s.product.title}</Text>
+                  <Text style={[styles.price, { color: t.ink }]}>{formatMoney(s.product.priceMinor, s.product.currency)}</Text>
                   <View style={[styles.rule, { backgroundColor: t.line }]} />
-                  {['Fast delivery', 'Secure payment', 'Buyer protection'].map((c) => (
+                  {['Secure payment', 'Buyer protection'].map((c) => (
                     <Text key={c} style={[styles.check, { color: t.inkSoft }]}>
                       <Text style={{ color: t.protected, fontWeight: '700' }}>✓ </Text>
                       {c}
                     </Text>
                   ))}
+                  <Text style={{ color: t.primary, fontWeight: '700', marginTop: 6 }}>View product →</Text>
                 </View>
-              </>
-            ) : (
+              </TouchableOpacity>
+            ) : s.kind === 'how' ? (
               <>
                 <View style={[styles.cardArt, { backgroundColor: t.protectedSoft }]}>
                   <View style={[styles.pill, { backgroundColor: t.surface }]}>
@@ -162,13 +189,25 @@ export default function WelcomeScreen({ navigation }: Props) {
                   <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 6 }}>{s.body}</Text>
                 </View>
               </>
+            ) : (
+              <>
+                <View style={[styles.cardArt, { backgroundColor: t.primarySoft }]}>
+                  <Text style={styles.cardEmoji}>🛍️</Text>
+                </View>
+                <View style={styles.cardBody}>
+                  <Text style={[styles.productName, { color: t.ink }]}>Sell on social media?</Text>
+                  <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 6 }}>
+                    Create an account, apply to sell, add your products with photos and share your PayTight link. Real listings appear here.
+                  </Text>
+                </View>
+              </>
             )}
           </View>
         ))}
       </ScrollView>
 
       <View style={styles.dots}>
-        {SLIDES.map((_, i) => (
+        {slides.map((_, i) => (
           <View key={i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.lineStrong }, i === index && { width: 18 }]} />
         ))}
       </View>
@@ -207,20 +246,21 @@ export default function WelcomeScreen({ navigation }: Props) {
       </View>
 
       <Text style={[styles.fine, { color: t.muted }]}>
-        A real seller link opens with its product ready. These examples show how buying through PayTight works. Protection follows PayTight’s terms and doesn’t cover every case. Want to sell? Create an account, then apply to sell. We approve every seller.
+        A real seller link opens with its product ready. Protection follows PayTight’s terms and doesn’t cover every case. Want to sell? Create an account, then apply to sell. We approve every seller.
       </Text>
     </ScrollView>
+    <ThemeFab />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingBottom: 48 },
+  scroll: { paddingBottom: 100 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 48, marginBottom: 16 },
   mark: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   markP: { color: '#fff', fontSize: 26, fontWeight: '800' },
   brand: { fontSize: 26, fontWeight: '800' },
   tagline: { fontSize: 13, marginTop: 2 },
-  themeRow: { paddingHorizontal: 20, marginBottom: 14 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
   stepBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   stepBadgeText: { color: '#fff', fontWeight: '800', fontSize: 18 },

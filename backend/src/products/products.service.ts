@@ -67,6 +67,25 @@ export class ProductsService {
     return this.products.findOneBy({ slug });
   }
 
+  /**
+   * Real listings to show on the welcome screen: newest first, in stock, and only ones with a photo.
+   * Only what a shared product page already shows is returned.
+   */
+  async featured(limit = 8) {
+    const recent = await this.products.find({ where: { isActive: true }, order: { createdAt: 'DESC' }, take: 60 });
+    return recent
+      .filter((p) => (p.images?.length ?? 0) > 0 && (p.skus?.length ? p.skus.some((k) => k.stockQuantity > 0) : p.stockQuantity > 0))
+      .slice(0, Math.min(Math.max(limit, 1), 20))
+      .map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        priceMinor: p.priceMinor,
+        currency: p.currency,
+        images: [...p.images].sort((a, b) => a.position - b.position).map((i) => ({ id: i.id, position: i.position })),
+      }));
+  }
+
   findBySeller(sellerId: string): Promise<Product[]> {
     return this.products.findBy({ sellerId });
   }
