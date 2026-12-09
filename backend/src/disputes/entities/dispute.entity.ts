@@ -10,6 +10,16 @@ import {
 import { Payment } from '../../payments/entities/payment.entity';
 import { User } from '../../users/user.entity';
 
+export interface PendingDecision {
+  kind: 'BUYER' | 'SPLIT';
+  releaseMinor?: string;
+  refundMinor: string;
+  sellerPayoutDestination?: Record<string, unknown>;
+  notes?: string;
+  proposedById: string;
+  proposedAt: string;
+}
+
 export enum DisputeStatus {
   OPEN = 'OPEN',
   UNDER_REVIEW = 'UNDER_REVIEW',
@@ -43,6 +53,16 @@ export class Dispute {
   @Column({ type: 'text', nullable: true })
   details?: string;
 
+  /** When the seller should have answered by. The window length is provisional (DISPUTE_RESPONSE_HOURS, default 48). */
+  @Column({ type: 'timestamptz', nullable: true })
+  sellerResponseDueAt?: Date;
+
+  @Column({ type: 'text', nullable: true })
+  sellerResponse?: string;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  sellerRespondedAt?: Date;
+
   @Column({ type: 'enum', enum: DisputeStatus, default: DisputeStatus.OPEN })
   status: DisputeStatus;
 
@@ -53,6 +73,13 @@ export class Dispute {
   /** For RESOLVED_SPLIT only: the minor-units amount refunded to the buyer. */
   @Column({ type: 'bigint', nullable: true })
   splitRefundMinor?: string;
+
+  /**
+   * A refund decision above the second-approval limit waits here until a different admin approves it.
+   * Nothing moves until then. Null when there is nothing waiting.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  pendingDecision?: PendingDecision | null;
 
   @Column({ nullable: true })
   resolvedById?: string;

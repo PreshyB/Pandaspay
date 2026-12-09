@@ -1,6 +1,6 @@
 /**
- * PaymentProviderService — the single seam between Pandas Pay and whichever
- * licensed partner actually holds the money under Model B (see Pandas Pay:
+ * PaymentProviderService — the single seam between PayTight and whichever
+ * licensed partner actually holds the money under Model B (see PayTight:
  * Fund Custody & Settlement Model). Every provider (PalmPay today, possibly
  * Moniepoint MFB / a specialist MFB later) implements this interface.
  *
@@ -12,7 +12,7 @@
  */
 
 export interface InitiatePaymentRequest {
-  /** Pandas Pay's own idempotency key for this payment attempt. */
+  /** PayTight's own idempotency key for this payment attempt. */
   idempotencyKey: string;
   amountMinor: string;
   currency: string;
@@ -40,11 +40,13 @@ export interface RefundInstruction {
   paymentProviderTransactionRef: string;
   amountMinor: string;
   currency: string;
+  /** The buyer's saved refund account. Absent means send it back to the method they paid with. */
+  destination?: { bankName: string; accountName: string; accountNumber: string; nameVerified: boolean };
 }
 
 export interface SettlementInstructionResult {
   providerInstructionRef: string;
-  /** Model B: Pandas Pay records the instruction was sent; execution is confirmed later via webhook. */
+  /** Model B: PayTight records the instruction was sent; execution is confirmed later via webhook. */
   status: 'INSTRUCTION_SENT';
 }
 
