@@ -179,7 +179,10 @@ export default function WelcomeScreen({ navigation }: Props) {
               ) : (
                 <>
                   <View style={{ height: ART_H, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 54 }}>🛍️</Text>
+                    <View style={{ alignItems: 'center' }}>
+                    <View style={{ width: 28, height: 24, borderWidth: 4, borderColor: t.primary, borderBottomWidth: 0, borderTopLeftRadius: 14, borderTopRightRadius: 14, marginBottom: -8 }} />
+                    <View style={{ width: 58, height: 46, borderRadius: 13, backgroundColor: t.primary }} />
+                  </View>
                   </View>
                   <View style={styles.cardBody}>
                     <Text style={[styles.cardTitle, { color: t.ink }]}>Sell on social media?</Text>

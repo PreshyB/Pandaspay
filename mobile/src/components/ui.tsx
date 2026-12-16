@@ -151,7 +151,119 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   );
 }
 
+/** A white panel with a soft border. The basic building block of every screen. */
+export function Card({ children, style, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; tone?: 'plain' | 'protected' | 'amber' | 'alert' | 'primary' }) {
+  const t = useTokens();
+  const bg = tone === 'protected' ? t.protectedSoft : tone === 'amber' ? t.amberSoft : tone === 'alert' ? t.alertSoft : tone === 'primary' ? t.primarySoft : t.surface;
+  const border = tone && tone !== 'plain' ? 'transparent' : t.line;
+  return <View style={[styles.card, { backgroundColor: bg, borderColor: border }, style]}>{children}</View>;
+}
+
+/** Section heading, optionally with a numbered badge (used for checkout steps). */
+export function SectionHead({ title, step, hint }: { title: string; step?: number; hint?: string }) {
+  const t = useTokens();
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {step !== undefined && (
+          <View style={[styles.badge, { backgroundColor: t.primary }]}>
+            <Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 13 }}>{step}</Text>
+          </View>
+        )}
+        <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800', flex: 1 }}>{title}</Text>
+      </View>
+      {hint ? <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: 4, marginLeft: step !== undefined ? 34 : 0 }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** Label on the left, value on the right (summaries, receipts). */
+export function Row({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: 'protected' | 'muted' }) {
+  const t = useTokens();
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
+      <Text style={{ color: strong ? t.ink : t.inkSoft, fontWeight: strong ? '800' : '400', fontSize: strong ? 16 : 15, flexShrink: 1 }}>{label}</Text>
+      <Text style={{ color: tone === 'protected' ? t.protected : tone === 'muted' ? t.muted : t.ink, fontWeight: strong ? '800' : '600', fontSize: strong ? 20 : 15 }}>{value}</Text>
+    </View>
+  );
+}
+
+/** A big, tappable card with a radio dot: delivery options, payment methods. */
+export function ChoiceRow({ title, sub, right, selected, disabled, onPress }: { title: string; sub?: string; right?: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
+  const t = useTokens();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.8}
+      style={[styles.choice, { borderColor: selected ? t.primary : t.lineStrong, backgroundColor: selected ? t.primarySoft : t.surface, borderWidth: selected ? 2 : 1, opacity: disabled ? 0.5 : 1 }]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled: !!disabled }}
+      accessibilityLabel={`${title}${sub ? `, ${sub}` : ''}${right ? `, ${right}` : ''}`}
+    >
+      <View style={[styles.radio, { borderColor: selected ? t.primary : t.lineStrong }]}>{selected && <View style={[styles.radioDot, { backgroundColor: t.primary }]} />}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>{title}</Text>
+        {sub ? <Text style={{ color: t.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>{sub}</Text> : null}
+      </View>
+      {right ? <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>{right}</Text> : null}
+    </TouchableOpacity>
+  );
+}
+
+/** − 1 + with 44px buttons. */
+export function Stepper({ value, onChange, min = 1, max = 99 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const t = useTokens();
+  const btn = (label: string, next: number, off: boolean, a11y: string) => (
+    <TouchableOpacity
+      onPress={() => onChange(next)}
+      disabled={off}
+      style={[styles.stepBtn, { borderColor: t.lineStrong, backgroundColor: t.surface, opacity: off ? 0.4 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+    >
+      <Text style={{ color: t.ink, fontSize: 22, fontWeight: '600', marginTop: -2 }}>{label}</Text>
+    </TouchableOpacity>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      {btn('−', value - 1, value <= min, 'One fewer')}
+      <Text style={{ color: t.ink, fontWeight: '800', fontSize: 17, minWidth: 36, textAlign: 'center' }} accessibilityLabel={`Quantity ${value}`}>{value}</Text>
+      {btn('+', value + 1, value >= max, 'One more')}
+    </View>
+  );
+}
+
+/** Small coloured label (In stock, Only 3 left, Sold out). */
+export function Pill({ text, tone = 'protected' }: { text: string; tone?: 'protected' | 'amber' | 'alert' | 'primary' }) {
+  const t = useTokens();
+  const bg = tone === 'protected' ? t.protectedSoft : tone === 'amber' ? t.amberSoft : tone === 'alert' ? t.alertSoft : t.primarySoft;
+  const fg = tone === 'protected' ? t.protected : tone === 'amber' ? t.amber : tone === 'alert' ? t.alert : t.primary;
+  return (
+    <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: 12 }}>{text}</Text>
+    </View>
+  );
+}
+
+/**
+ * A bar fixed at the bottom of a screen (outside the scroll area) so the main action is always in
+ * reach. The screen wrapper already keeps it above the phone's buttons.
+ */
+export function StickyBar({ children }: { children: ReactNode }) {
+  const t = useTokens();
+  return <View style={[styles.sticky, { backgroundColor: t.surface, borderColor: t.line }, shadow.card]}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14 },
+  badge: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, minHeight: 64, marginBottom: 10 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  sticky: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   label: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, minHeight: 54, paddingHorizontal: 14 },
   input: { flex: 1, fontSize: 16, paddingVertical: 12 },
