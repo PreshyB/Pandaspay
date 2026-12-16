@@ -4,6 +4,7 @@ import { api, imageUrl } from '../api/client';
 import type { Product } from '../api/types';
 import { pickPhotos } from '../lib/photos';
 import { useTokens } from '../theme/tokens';
+import { Button } from './ui';
 
 export const MAX_PHOTOS = 8;
 
@@ -37,21 +38,23 @@ export function PhotoManager({ product, onChanged }: { product: Product; onChang
     <View style={styles.wrap}>
       <View style={styles.grid}>
         {photos.map((p, i) => (
-          <View key={p.id} style={styles.item}>
-            <Image source={{ uri: imageUrl(p.id) }} style={styles.img} />
-            {i === 0 && (
-              <View style={[styles.cover, { backgroundColor: t.primary }]}>
-                <Text style={styles.coverText}>Cover</Text>
-              </View>
-            )}
+          <View key={p.id} style={[styles.item, { borderColor: t.line, backgroundColor: t.surface }]}>
+            <View>
+              <Image source={{ uri: imageUrl(p.id) }} style={styles.img} />
+              {i === 0 && (
+                <View style={[styles.cover, { backgroundColor: t.primary }]}>
+                  <Text style={{ color: t.onPrimary, fontSize: 11, fontWeight: '800' }}>COVER</Text>
+                </View>
+              )}
+            </View>
             <View style={styles.actions}>
               {i > 0 && (
-                <TouchableOpacity disabled={busy} onPress={() => run(() => api.makeCoverImage(product.id, p.id))}>
-                  <Text style={styles.actionText}>Make cover</Text>
+                <TouchableOpacity style={styles.act} disabled={busy} onPress={() => run(() => api.makeCoverImage(product.id, p.id))} accessibilityRole="button" accessibilityLabel={`Make photo ${i + 1} the cover`}>
+                  <Text style={{ color: t.primary, fontWeight: '700', fontSize: 13 }}>Make cover</Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity disabled={busy} onPress={() => run(() => api.deleteProductImage(product.id, p.id))}>
-                <Text style={styles.actionText}>Remove</Text>
+              <TouchableOpacity style={styles.act} disabled={busy} onPress={() => run(() => api.deleteProductImage(product.id, p.id))} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`}>
+                <Text style={{ color: t.alert, fontWeight: '700', fontSize: 13 }}>Remove</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -59,28 +62,22 @@ export function PhotoManager({ product, onChanged }: { product: Product; onChang
       </View>
       {photos.length < MAX_PHOTOS && (
         <View style={styles.addRow}>
-          <TouchableOpacity style={[styles.addBtn, { borderColor: t.primary, opacity: busy ? 0.5 : 1 }]} disabled={busy} onPress={() => add('library')}>
-            <Text style={{ color: t.primary, fontWeight: '600' }}>{busy ? 'Working…' : 'Choose photos'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.addBtn, { borderColor: t.primary, opacity: busy ? 0.5 : 1 }]} disabled={busy} onPress={() => add('camera')}>
-            <Text style={{ color: t.primary, fontWeight: '600' }}>Take a photo</Text>
-          </TouchableOpacity>
+          <Button title={busy ? 'Working…' : 'Choose photos'} variant="soft" disabled={busy} onPress={() => add('library')} style={{ flex: 1 }} />
+          <Button title="Take a photo" variant="soft" disabled={busy} onPress={() => add('camera')} style={{ flex: 1 }} />
         </View>
       )}
-      {error && <Text style={{ color: t.alert, marginTop: 8 }}>{error}</Text>}
+      {error && <Text style={{ color: t.alert, marginTop: 8, fontWeight: '600' }}>{error}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  item: { width: '31%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#ddd' },
-  img: { width: '100%', height: '100%' },
-  cover: { position: 'absolute', top: 5, left: 5, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
-  coverText: { color: '#fff', fontSize: 10, fontWeight: '700' },
-  actions: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(23,19,44,0.75)', paddingVertical: 4, alignItems: 'center', gap: 2 },
-  actionText: { color: '#fff', fontSize: 11 },
-  addRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  addBtn: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
+  wrap: { marginTop: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  item: { width: '48%', borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  img: { width: '100%', aspectRatio: 1, backgroundColor: '#ddd' },
+  cover: { position: 'absolute', top: 8, left: 8, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  actions: { flexDirection: 'row', justifyContent: 'space-around' },
+  act: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  addRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
 });

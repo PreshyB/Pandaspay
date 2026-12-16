@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api/client';
 import type { RefundAccountInfo } from '../api/types';
-import { Button, Field, BackBar } from '../components/ui';
+import { BackBar, Button, Card, Field, LinkButton, Pill } from '../components/ui';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
 
@@ -38,49 +38,51 @@ export default function RefundAccountScreen() {
     }
   }
 
+  const showForm = editing || acct === null;
   return (
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <BackBar />
-      <Text style={[styles.title, { color: t.ink }]}>Refund account</Text>
-      <Text style={{ color: t.inkSoft, lineHeight: 21, marginBottom: 16 }}>If a refund is ever approved, this is where we’d send it. Use a bank account in your own name.</Text>
-      {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
-      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.paper }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <BackBar />
+        <Text style={[styles.title, { color: t.ink }]}>Refund account</Text>
+        <Text style={{ color: t.inkSoft, lineHeight: 22, marginBottom: 18 }}>If a refund is ever approved, this is where we’d send it. Use a bank account in your own name. It’s optional, but it makes a refund faster.</Text>
+        {error && <Card tone="alert"><Text style={{ color: t.alert, fontWeight: '600' }}>{error}</Text></Card>}
         {acct === undefined && !error && <Text style={{ color: t.muted }}>Loading…</Text>}
+
         {acct && !editing && (
-          <>
-            <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>{acct.accountName}</Text>
-            <Text style={{ color: t.inkSoft, marginBottom: 10 }}>{acct.bankName} {acct.accountNumberMasked}</Text>
-            <View style={[styles.note, { backgroundColor: acct.nameVerified ? t.protectedSoft : t.amberSoft }]}>
-              <Text style={{ color: t.ink }}>
-                {acct.nameVerified ? 'Account name confirmed with the bank.' : 'Not confirmed with the bank yet. Bank name checks aren’t switched on in this test version, so check the name carefully.'}
-              </Text>
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={[styles.bank, { backgroundColor: t.primarySoft }]}><Text style={{ color: t.primary, fontWeight: '800', fontSize: 18 }}>{acct.bankName.slice(0, 1).toUpperCase()}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.ink, fontWeight: '800', fontSize: 17 }} numberOfLines={1}>{acct.accountName}</Text>
+                <Text style={{ color: t.inkSoft, marginTop: 2 }}>{acct.bankName} · {acct.accountNumberMasked}</Text>
+              </View>
             </View>
-            <TouchableOpacity onPress={() => setEditing(true)}><Text style={{ color: t.primary, fontWeight: '600' }}>Change account</Text></TouchableOpacity>
-          </>
+            <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+              <Pill text={acct.nameVerified ? 'Name confirmed with the bank' : 'Not confirmed yet'} tone={acct.nameVerified ? 'protected' : 'amber'} />
+            </View>
+            {!acct.nameVerified && <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: 8 }}>Bank name checks aren’t switched on in this test version, so check the name carefully.</Text>}
+            <View style={{ height: 14 }} />
+            <Button title="Change account" variant="soft" onPress={() => setEditing(true)} />
+          </Card>
         )}
-        {acct === null && !editing && (
-          <>
-            <Text style={{ color: t.muted, marginBottom: 12 }}>You haven’t added one yet.</Text>
-            <Button title="Add refund account" onPress={() => setEditing(true)} />
-          </>
-        )}
-        {editing && (
-          <>
-            <Field label="Bank" value={bank} onChangeText={setBank} />
+
+        {showForm && acct !== undefined && (
+          <Card>
+            <Field label="Bank" value={bank} onChangeText={setBank} placeholder="e.g. GTBank" />
             <Field label="Name on the account" value={name} onChangeText={setName} />
-            <Field label="Account number (10 digits)" value={num} onChangeText={(v) => setNum(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={10} />
+            <Field label="Account number" value={num} onChangeText={(v) => setNum(v.replace(/\D/g, ''))} placeholder="10 digits" keyboardType="number-pad" maxLength={10} />
             <Button title="Save account" busy={busy} disabled={num.length !== 10 || !bank.trim() || !name.trim()} onPress={save} />
-            <TouchableOpacity style={{ marginTop: 12 }} onPress={() => setEditing(false)}><Text style={{ color: t.primary }}>Cancel</Text></TouchableOpacity>
-          </>
+            {editing && <LinkButton title="Cancel" onPress={() => setEditing(false)} muted />}
+          </Card>
         )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '600', marginBottom: 8 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 18 },
-  note: { borderRadius: 8, padding: 10, marginBottom: 12 },
+  flex: { flex: 1 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 40 },
+  title: { fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  bank: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
 });

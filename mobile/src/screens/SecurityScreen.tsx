@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import type { MySession } from '../api/types';
-import { Button, Field, BackBar } from '../components/ui';
+import { BackBar, Button, Card, Field, Pill, SectionHead } from '../components/ui';
 import type { RootStackParamList } from '../navigation';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
@@ -54,55 +54,52 @@ export default function SecurityScreen({ navigation }: Props) {
     }
   }
 
-  const card = { backgroundColor: t.surface, borderColor: t.line };
   return (
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <BackBar />
-      <Text style={[styles.title, { color: t.ink }]}>Security</Text>
+      <Text style={[styles.title, { color: t.ink }]}>Password and sign-ins</Text>
 
-      <View style={[styles.card, card]}>
-        <Text style={[styles.h, { color: t.ink }]}>Your password</Text>
+      <SectionHead title="Your password" />
+      <Card>
         {user?.hasPassword ? (
-          <>
+          <View>
             <Field label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" />
-            <Field label="New password" value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" />
-            <Text style={{ color: t.muted, fontSize: 12, marginBottom: 10 }}>At least 8 characters. Changing it signs out your other devices.</Text>
-            {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
-            {msg && <Text style={{ color: t.protected, marginBottom: 10 }}>{msg}</Text>}
+            <Field label="New password" value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" hint="At least 8 characters. Changing it signs out your other devices." />
+            {error && <Text style={{ color: t.alert, marginBottom: 12, fontWeight: '600' }}>{error}</Text>}
+            {msg && <Text style={{ color: t.protected, marginBottom: 12, fontWeight: '600' }}>{msg}</Text>}
             <Button title="Change password" busy={busy} disabled={!current || next.length < 8} onPress={change} />
-          </>
+          </View>
         ) : (
-          <Text style={{ color: t.inkSoft, lineHeight: 21 }}>
-            This account has no password yet. Sign out, then on the sign-in screen choose "Forgot your password, or never set one?" to set one with an emailed code.
+          <Text style={{ color: t.inkSoft, lineHeight: 22 }}>
+            This account has no password yet. Log out, then on the sign-in screen choose “Forgot your password, or never set one?” to set one with an emailed code.
           </Text>
         )}
-      </View>
+      </Card>
 
-      <View style={[styles.card, card, { marginTop: 14 }]}>
-        <Text style={[styles.h, { color: t.ink }]}>Where you are signed in</Text>
-        {!sessions && <Text style={{ color: t.muted }}>Loading…</Text>}
-        {sessions?.map((s) => (
-          <View key={s.id} style={{ marginBottom: 12 }}>
-            <Text style={{ color: t.ink, fontWeight: '600' }}>{s.current ? 'This device' : 'Another device'}</Text>
-            <Text style={{ color: t.muted, fontSize: 13 }}>
-              {s.method === 'PASSWORD' ? 'Password' : 'Emailed code'} · signed in {when(s.createdAt)} · last active {when(s.lastSeenAt)}
-            </Text>
-            {!s.current && (
-              <TouchableOpacity style={[styles.btn, { borderColor: t.lineStrong }]} onPress={() => end(s.id)}>
-                <Text style={{ color: t.ink, fontWeight: '600' }}>Sign this device out</Text>
-              </TouchableOpacity>
-            )}
+      <SectionHead title="Where you’re signed in" />
+      {!sessions && <Text style={{ color: t.muted }}>Loading…</Text>}
+      {sessions?.map((s) => (
+        <Card key={s.id}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={{ color: t.ink, fontWeight: '800', fontSize: 16 }}>{s.current ? 'This device' : 'Another device'}</Text>
+            {s.current && <Pill text="You are here" />}
           </View>
-        ))}
-      </View>
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: 4 }}>
+            {s.method === 'PASSWORD' ? 'Password' : 'Emailed code'} · signed in {when(s.createdAt)}
+          </Text>
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>Last active {when(s.lastSeenAt)}</Text>
+          {!s.current && (
+            <View style={{ marginTop: 12 }}>
+              <Button title="Sign this device out" variant="secondary" onPress={() => end(s.id)} />
+            </View>
+          )}
+        </Card>
+      ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 14 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  h: { fontSize: 17, fontWeight: '700', marginBottom: 10 },
-  btn: { borderWidth: 1, borderRadius: 10, paddingVertical: 9, alignItems: 'center', marginTop: 8 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 40 },
+  title: { fontSize: 28, fontWeight: '800', marginBottom: 18 },
 });
