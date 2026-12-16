@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,37 +14,31 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
-import { useTokens } from '../theme/tokens';
+import { shadow, useTokens } from '../theme/tokens';
 import ThemeFab from '../components/ThemeFab';
+import { Button, LinkButton } from '../components/ui';
+import { DeliverArt, PayArt, ShipArt } from '../components/illustrations';
 import { api, imageUrl } from '../api/client';
 import { formatMoney } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
-
-const SOCIALS = [
-  { name: 'Instagram', letter: 'I', color: '#C13584' },
-  { name: 'WhatsApp', letter: 'W', color: '#1FA855' },
-  { name: 'TikTok', letter: 'T', color: '#161226' },
-  { name: 'Facebook', letter: 'f', color: '#1877F2' },
-  { name: 'X', letter: 'X', color: '#161226' },
-];
-
 type Featured = Awaited<ReturnType<typeof api.getFeatured>>[number];
 
 type Slide =
   | { kind: 'product'; product: Featured }
-  | { kind: 'how'; n: string; title: string; body: string; emoji: string }
+  | { kind: 'how'; n: number; title: string; body: string; Art: ComponentType<{ k?: number }>; tint: 'primary' | 'green' }
   | { kind: 'sell' };
 
 const HOW: Extract<Slide, { kind: 'how' }>[] = [
-  { kind: 'how', n: '1', emoji: '🔒', title: 'Pay into protection', body: 'Your payment is verified and held under PayTight’s protection terms, not sent straight to the seller.' },
-  { kind: 'how', n: '2', emoji: '📦', title: 'Seller ships', body: 'The seller sees the order is paid, so they can ship with confidence.' },
-  { kind: 'how', n: '3', emoji: '✅', title: 'Confirm delivery', body: 'Once it arrives and the protection window ends, the seller is paid. If something is wrong, report it and the money stays put.' },
+  { kind: 'how', n: 1, title: 'Pay into protection', body: 'Your payment is held under PayTight’s protection terms, not sent straight to the seller.', Art: PayArt, tint: 'primary' },
+  { kind: 'how', n: 2, title: 'The seller ships', body: 'They see the order is paid, so they ship with confidence and you can follow along.', Art: ShipArt, tint: 'green' },
+  { kind: 'how', n: 3, title: 'Confirm delivery', body: 'Once it arrives and the protection window ends, the seller is paid.', Art: DeliverArt, tint: 'green' },
 ];
 
-/** Real listings first-class, with the how-it-works steps woven in between. No made-up products. */
+/** Real listings with the how-it-works steps woven in between. No invented products. */
 function buildSlides(products: Featured[]): Slide[] {
   const out: Slide[] = [];
   const queue = [...products];
@@ -55,242 +52,218 @@ function buildSlides(products: Featured[]): Slide[] {
   return out;
 }
 
-const ADVANCE_MS = 3200;
+const ADVANCE_MS = 3600;
+const GAP = 12;
+const CARD_H = 276;
+const ART_H = 150;
 
-/** First screen for signed-out people: social-link hero with a sliding showcase, then create an account or sign in. */
+/**
+ * The signed-out home (every launch after the first). A sliding showcase of real listings and how
+ * it works, with Create account and Log in pinned to the bottom where a thumb can reach them.
+ */
 export default function WelcomeScreen({ navigation }: Props) {
   const t = useTokens();
-  const { width } = useWindowDimensions();
-  const [slug, setSlug] = useState('');
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const [featured, setFeatured] = useState<Featured[]>([]);
+  const slides = useMemo(() => buildSlides(featured), [featured]);
   const [index, setIndex] = useState(0);
+  const [barH, setBarH] = useState(170);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [slug, setSlug] = useState('');
   const scroller = useRef<ScrollView>(null);
   const dragging = useRef(false);
   const indexRef = useRef(0);
-  const [featured, setFeatured] = useState<Featured[]>([]);
-  const slides = useMemo(() => buildSlides(featured), [featured]);
 
-  // Real listings from sellers; if the server is unreachable or there are none, only the steps show.
+  const cardW = width - 56; // 20px gutter plus a peek of the next card
+  const step = cardW + GAP;
+
   useEffect(() => {
     let live = true;
-    api.getFeatured(8).then((r) => live && setFeatured(r)).catch(() => undefined);
+    api
+      .getFeatured(8)
+      .then((r) => live && setFeatured(r))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
 
-  const pageW = width - 40; // 20px gutter each side
-  const gap = 12;
-  const step = pageW + gap;
-
-  // Auto-slide; paused while the person is dragging.
+  // Slide by itself; pause while the person is dragging.
   useEffect(() => {
     const id = setInterval(() => {
       if (dragging.current) return;
-      const next = (indexRef.current + 1) % slides.length;
-      indexRef.current = next;
-      setIndex(next);
-      scroller.current?.scrollTo({ x: next * step, animated: true });
+      const n = (indexRef.current + 1) % slides.length;
+      indexRef.current = n;
+      setIndex(n);
+      scroller.current?.scrollTo({ x: n * step, animated: true });
     }, ADVANCE_MS);
     return () => clearInterval(id);
   }, [step, slides.length]);
 
-  const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     dragging.current = false;
-    const i = Math.round(e.nativeEvent.contentOffset.x / step);
-    const clamped = Math.max(0, Math.min(slides.length - 1, i));
-    indexRef.current = clamped;
-    setIndex(clamped);
+    const i = Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+    indexRef.current = i;
+    setIndex(i);
+  };
+
+  const openCode = () => {
+    const s = slug.trim();
+    if (!s) return;
+    setCodeOpen(false);
+    navigation.navigate('Product', { slug: s });
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.paper }}>
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <View style={styles.header}>
-        <View style={[styles.mark, { backgroundColor: t.primary }]}>
-          <Text style={styles.markP}>P</Text>
-        </View>
-        <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: barH + 24 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <View style={[styles.mark, { backgroundColor: t.primary }]}>
+            <Text style={styles.markP}>P</Text>
+          </View>
           <Text style={[styles.brand, { color: t.ink }]}>PayTight</Text>
-          <Text style={[styles.tagline, { color: t.muted }]}>Social commerce. Safe payments. Real people.</Text>
         </View>
-      </View>
 
-      <Text style={[styles.eyebrow, { color: t.muted }]}>FROM INSTAGRAM, WHATSAPP, TIKTOK AND MORE</Text>
-      <View style={styles.socialRow}>
-        {SOCIALS.map((s) => (
-          <View key={s.name} style={styles.socialItem}>
-            <View style={[styles.socialDot, { backgroundColor: s.color }]}>
-              <Text style={styles.socialLetter}>{s.letter}</Text>
-            </View>
-            <Text style={[styles.socialName, { color: t.muted }]}>{s.name}</Text>
-          </View>
-        ))}
-      </View>
+        <View style={{ paddingHorizontal: 20 }}>
+          <Text style={[styles.h1, { color: t.ink }]}>Buy and sell on social media, safely.</Text>
+          {height >= 700 && <Text style={[styles.lead, { color: t.inkSoft }]}>Your money is held under PayTight’s protection terms until your order arrives.</Text>}
+        </View>
 
-      <ScrollView
-        ref={scroller}
-        horizontal
-        pagingEnabled={false}
-        snapToInterval={step}
-        decelerationRate="fast"
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, gap }}
-        onScrollBeginDrag={() => {
-          dragging.current = true;
-        }}
-        onMomentumScrollEnd={onEnd}
-        onScrollEndDrag={(e) => {
-          // A slow drag may not trigger momentum; settle the index here too.
-          dragging.current = false;
-          const i = Math.round(e.nativeEvent.contentOffset.x / step);
-          const clamped = Math.max(0, Math.min(slides.length - 1, i));
-          indexRef.current = clamped;
-          setIndex(clamped);
-        }}
-        scrollEventThrottle={16}
-      >
-        {slides.map((s, i) => (
-          <View key={i} style={[styles.card, { width: pageW, backgroundColor: t.surface, borderColor: t.line }]}>
-            {s.kind === 'product' ? (
-              <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate('Product', { slug: s.product.slug })} accessibilityRole="button" accessibilityLabel={`View ${s.product.title}`}>
-                <View style={[styles.cardArt, { backgroundColor: t.primarySoft }]}>
-                  <Image
-                    source={{ uri: imageUrl([...s.product.images].sort((x, y) => x.position - y.position)[0].id) }}
-                    style={StyleSheet.absoluteFill}
-                    resizeMode="cover"
-                  />
-                  <View style={[styles.pill, { backgroundColor: t.surface }]}>
-                    <Text style={[styles.pillText, { color: t.ink }]}>LISTED BY A SELLER</Text>
+        <ScrollView
+          ref={scroller}
+          horizontal
+          snapToInterval={step}
+          decelerationRate="fast"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: GAP, paddingVertical: 14 }}
+          style={{ flexGrow: 0 }}
+          onScrollBeginDrag={() => {
+            dragging.current = true;
+          }}
+          onScrollEndDrag={settle}
+          onMomentumScrollEnd={settle}
+          scrollEventThrottle={16}
+        >
+          {slides.map((s, i) => (
+            <View key={i} style={[styles.card, shadow.soft, { width: cardW, height: CARD_H, backgroundColor: t.surface, borderColor: t.line }]}>
+              {s.kind === 'product' ? (
+                <TouchableOpacity activeOpacity={0.92} onPress={() => navigation.navigate('Product', { slug: s.product.slug })} accessibilityRole="button" accessibilityLabel={`View ${s.product.title}`} style={{ flex: 1 }}>
+                  <View style={{ height: ART_H, backgroundColor: t.primarySoft }}>
+                    <Image source={{ uri: imageUrl([...s.product.images].sort((x, y) => x.position - y.position)[0].id) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                    <View style={[styles.pill, { backgroundColor: t.surface }]}>
+                      <Text style={[styles.pillText, { color: t.ink }]}>LISTED BY A SELLER</Text>
+                    </View>
                   </View>
-                </View>
-                <View style={styles.cardBody}>
-                  <Text style={[styles.productName, { color: t.ink }]} numberOfLines={2}>{s.product.title}</Text>
-                  <Text style={[styles.price, { color: t.ink }]}>{formatMoney(s.product.priceMinor, s.product.currency)}</Text>
-                  <View style={[styles.rule, { backgroundColor: t.line }]} />
-                  {['Secure payment', 'Buyer protection'].map((c) => (
-                    <Text key={c} style={[styles.check, { color: t.inkSoft }]}>
-                      <Text style={{ color: t.protected, fontWeight: '700' }}>✓ </Text>
-                      {c}
+                  <View style={styles.cardBody}>
+                    <Text style={[styles.cardTitle, { color: t.ink }]} numberOfLines={1}>{s.product.title}</Text>
+                    <Text style={[styles.price, { color: t.ink }]}>{formatMoney(s.product.priceMinor, s.product.currency)}</Text>
+                    <View style={styles.row}>
+                      <Text style={{ color: t.protected, fontWeight: '800' }}>✓ </Text>
+                      <Text style={{ color: t.inkSoft, fontSize: 14, flex: 1 }}>Protected by PayTight</Text>
+                      <Text style={{ color: t.primary, fontWeight: '700', fontSize: 14 }}>View →</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ) : s.kind === 'how' ? (
+                <>
+                  <View style={{ height: ART_H, backgroundColor: s.tint === 'green' ? t.protectedSoft : t.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                    <s.Art k={0.6} />
+                  </View>
+                  <View style={styles.cardBody}>
+                    <Text style={{ color: t.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 4 }}>HOW IT WORKS · {s.n} OF 3</Text>
+                    <Text style={[styles.cardTitle, { color: t.ink }]}>{s.title}</Text>
+                    <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 4 }} numberOfLines={2}>{s.body}</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={{ height: ART_H, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 54 }}>🛍️</Text>
+                  </View>
+                  <View style={styles.cardBody}>
+                    <Text style={[styles.cardTitle, { color: t.ink }]}>Sell on social media?</Text>
+                    <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 4 }} numberOfLines={2}>
+                      Create an account, apply to sell and add products with photos. Real listings show up here.
                     </Text>
-                  ))}
-                  <Text style={{ color: t.primary, fontWeight: '700', marginTop: 6 }}>View product →</Text>
-                </View>
-              </TouchableOpacity>
-            ) : s.kind === 'how' ? (
-              <>
-                <View style={[styles.cardArt, { backgroundColor: t.protectedSoft }]}>
-                  <View style={[styles.pill, { backgroundColor: t.surface }]}>
-                    <Text style={[styles.pillText, { color: t.ink }]}>HOW IT WORKS · STEP {s.n} OF 3</Text>
                   </View>
-                  <Text style={styles.cardEmoji}>{s.emoji}</Text>
-                </View>
-                <View style={styles.cardBody}>
-                  <Text style={[styles.productName, { color: t.ink }]}>{s.title}</Text>
-                  <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 6 }}>{s.body}</Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <View style={[styles.cardArt, { backgroundColor: t.primarySoft }]}>
-                  <Text style={styles.cardEmoji}>🛍️</Text>
-                </View>
-                <View style={styles.cardBody}>
-                  <Text style={[styles.productName, { color: t.ink }]}>Sell on social media?</Text>
-                  <Text style={{ color: t.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 6 }}>
-                    Create an account, apply to sell, add your products with photos and share your PayTight link. Real listings appear here.
-                  </Text>
-                </View>
-              </>
-            )}
-          </View>
-        ))}
+                </>
+              )}
+            </View>
+          ))}
+        </ScrollView>
+
+        <View style={styles.dots}>
+          {slides.map((_, i) => (
+            <View key={i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.lineStrong }, i === index && { width: 22 }]} />
+          ))}
+        </View>
+
+        <LinkButton title="Have a product code from a seller?" onPress={() => setCodeOpen(true)} />
+
+        <Text style={[styles.fine, { color: t.muted }]}>
+          Protection follows PayTight’s terms and doesn’t cover every case. Want to sell? Create an account, then apply. We approve every seller.
+        </Text>
       </ScrollView>
 
-      <View style={styles.dots}>
-        {slides.map((_, i) => (
-          <View key={i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.lineStrong }, i === index && { width: 18 }]} />
-        ))}
+      <ThemeFab bottom={barH + 4} />
+
+      <View
+        style={[styles.bar, { backgroundColor: t.paper, borderColor: t.line, paddingBottom: Math.max(insets.bottom, 12) + 8 }]}
+        onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))}
+      >
+        <Button title="Create account" onPress={() => navigation.navigate('SignIn', { mode: 'create' })} />
+        <Button title="Log in" variant="secondary" onPress={() => navigation.navigate('SignIn', { mode: 'signin' })} style={{ marginTop: 10, minHeight: 52 }} />
       </View>
 
-      <View style={styles.ctaBlock}>
-        <TouchableOpacity
-          style={[styles.primaryCta, { backgroundColor: t.primary }]}
-          onPress={() => navigation.navigate('SignIn', { mode: 'create' })}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryCtaText}>Buy securely with PayTight</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.linkCta} onPress={() => navigation.navigate('SignIn', { mode: 'signin' })} accessibilityRole="button">
-          <Text style={{ color: t.primary, fontWeight: '600', fontSize: 15 }}>Already have an account? Sign in</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={[styles.find, { backgroundColor: t.surface, borderColor: t.line }]}>
-        <Text style={[styles.findTitle, { color: t.ink }]}>Have a product code from a seller?</Text>
-        <TextInput
-          style={[styles.input, { borderColor: t.lineStrong, color: t.ink }]}
-          value={slug}
-          onChangeText={setSlug}
-          placeholder="e.g. a1b2c3d4"
-          placeholderTextColor={t.muted}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TouchableOpacity
-          style={[styles.outlineBtn, { borderColor: t.primary, opacity: slug.trim() ? 1 : 0.5 }]}
-          disabled={!slug.trim()}
-          onPress={() => navigation.navigate('Product', { slug: slug.trim() })}
-        >
-          <Text style={{ color: t.primary, fontWeight: '600' }}>View product</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Text style={[styles.fine, { color: t.muted }]}>
-        A real seller link opens with its product ready. Protection follows PayTight’s terms and doesn’t cover every case. Want to sell? Create an account, then apply to sell. We approve every seller.
-      </Text>
-    </ScrollView>
-    <ThemeFab />
+      <Modal visible={codeOpen} transparent animationType="slide" onRequestClose={() => setCodeOpen(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setCodeOpen(false)} accessibilityLabel="Close" />
+          <View style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 12) + 20 }]}>
+            <View style={[styles.grab, { backgroundColor: t.lineStrong }]} />
+            <Text style={[styles.cardTitle, { color: t.ink, fontSize: 20 }]}>Open a product</Text>
+            <Text style={{ color: t.inkSoft, marginTop: 4, marginBottom: 14, lineHeight: 20 }}>Type the code the seller sent you on WhatsApp, Instagram or TikTok.</Text>
+            <TextInput
+              style={[styles.input, { borderColor: t.primary, color: t.ink, backgroundColor: t.paper }]}
+              value={slug}
+              onChangeText={setSlug}
+              placeholder="e.g. a1b2c3d4"
+              placeholderTextColor={t.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              returnKeyType="go"
+              onSubmitEditing={openCode}
+              accessibilityLabel="Product code"
+            />
+            <Button title="View product" onPress={openCode} disabled={!slug.trim()} />
+            <LinkButton title="Cancel" onPress={() => setCodeOpen(false)} muted />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingBottom: 100 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 48, marginBottom: 16 },
-  mark: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  markP: { color: '#fff', fontSize: 26, fontWeight: '800' },
-  brand: { fontSize: 26, fontWeight: '800' },
-  tagline: { fontSize: 13, marginTop: 2 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
-  stepBadge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  stepBadgeText: { color: '#fff', fontWeight: '800', fontSize: 18 },
-  stepTitle: { fontSize: 20, fontWeight: '800' },
-  eyebrow: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, paddingHorizontal: 20, marginBottom: 8 },
-  socialRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 14 },
-  socialItem: { alignItems: 'center', gap: 6, width: 58 },
-  socialDot: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  socialLetter: { color: '#fff', fontWeight: '800', fontSize: 20 },
-  socialName: { fontSize: 11 },
-  card: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  cardArt: { height: 120, alignItems: 'center', justifyContent: 'center' },
-  cardEmoji: { fontSize: 60 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14 },
+  mark: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  markP: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  brand: { fontSize: 22, fontWeight: '800' },
+  h1: { fontSize: 28, lineHeight: 34, fontWeight: '800' },
+  lead: { fontSize: 15, lineHeight: 22, marginTop: 8 },
+  card: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
+  cardBody: { padding: 16, flex: 1 },
+  cardTitle: { fontSize: 18, fontWeight: '800' },
+  price: { fontSize: 20, fontWeight: '800', marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   pill: { position: 'absolute', top: 12, left: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   pillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  cardBody: { padding: 14, minHeight: 150 },
-  store: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, marginBottom: 4 },
-  productName: { fontSize: 19, fontWeight: '800' },
-  price: { fontSize: 19, fontWeight: '800', marginTop: 2 },
-  rule: { height: 1, marginVertical: 8 },
-  check: { fontSize: 14, marginBottom: 2 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  ctaBlock: { paddingHorizontal: 20, marginTop: 12 },
-  primaryCta: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  primaryCtaText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  linkCta: { paddingVertical: 12, alignItems: 'center' },
-  find: { borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 8, marginHorizontal: 20 },
-  findTitle: { fontSize: 15, fontWeight: '600' },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginVertical: 10 },
-  outlineBtn: { borderWidth: 1.5, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  fine: { fontSize: 12, lineHeight: 18, marginTop: 16, paddingHorizontal: 20 },
+  fine: { fontSize: 12, lineHeight: 18, marginTop: 6, paddingHorizontal: 80, textAlign: 'center' },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 14 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
+  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 16 },
+  input: { borderWidth: 2, borderRadius: 14, paddingHorizontal: 14, minHeight: 54, fontSize: 16, marginBottom: 14 },
 });

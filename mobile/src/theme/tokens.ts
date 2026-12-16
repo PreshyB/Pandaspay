@@ -17,6 +17,8 @@ const light = {
   lineStrong: '#D2CBE8',
 
   primary: '#4A3A9C',
+  onPrimary: '#FFFFFF',
+  hero: '#4A3A9C',
   primaryDark: '#372B78',
   primarySoft: '#EDEAFA',
 
@@ -40,6 +42,8 @@ const dark = {
   lineStrong: '#453B72',
 
   primary: '#8879E8',
+  onPrimary: '#151228',
+  hero: '#2F2766',
   primaryDark: '#A79BF0',
   primarySoft: '#241F44',
 
@@ -104,3 +108,10 @@ export function useTokens() {
 }
 
 export const radius = { sm: 6, md: 10, lg: 16 };
+
+/** Soft shadows that work on both platforms (iOS shadow* props, Android elevation). */
+export const shadow = {
+  soft: { shadowColor: '#17132C', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  card: { shadowColor: '#17132C', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  cta: (color: string) => ({ shadowColor: color, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 }),
+};

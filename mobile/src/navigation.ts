@@ -1,4 +1,5 @@
 export type RootStackParamList = {
+  Onboarding: undefined;
   Welcome: undefined;
   SignIn: { mode?: 'signin' | 'create' } | undefined;
   Main: undefined;

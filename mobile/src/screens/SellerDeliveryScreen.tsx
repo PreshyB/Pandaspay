@@ -5,6 +5,7 @@ import type { DeliverySpeed, DeliveryZone, SellerDelivery } from '../api/types';
 import { feeLabel, speedLabel, TIME_PRESETS, windowLabel, zoneLabel } from '../lib/delivery';
 import { NIGERIAN_STATES } from '../lib/states';
 import { useDevIdentity } from '../lib/useDevIdentity';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 
 function Chips<T extends string>({ options, value, onChange }: { options: Array<{ id: T; label: string }>; value: T; onChange: (v: T) => void }) {
@@ -77,6 +78,7 @@ export default function SellerDeliveryScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Delivery and shipping</Text>
       <Text style={{ color: t.inkSoft, lineHeight: 21, marginBottom: 16 }}>You decide what delivery costs and how long it takes. Buyers see this exact promise at checkout, so set what you can keep to.</Text>
       {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
@@ -165,7 +167,7 @@ export default function SellerDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 8 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 16 },
   h: { fontSize: 17, fontWeight: '700', marginBottom: 6 },

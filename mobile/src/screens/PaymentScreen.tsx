@@ -119,7 +119,7 @@ export default function PaymentScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  page: { padding: 24, paddingTop: 96, paddingBottom: 48 },
+  page: { padding: 24, paddingTop: 24, paddingBottom: 48 },
   tick: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
   body: { fontSize: 15, lineHeight: 22, textAlign: 'center', marginBottom: 16 },

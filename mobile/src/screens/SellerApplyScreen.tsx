@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
-import { Button, Field } from '../components/ui';
+import { Button, Field, BackBar } from '../components/ui';
 import type { RootStackParamList } from '../navigation';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
@@ -70,6 +70,7 @@ export default function SellerApplyScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Start selling</Text>
       {sellerStatus === 'PENDING' || sellerStatus === 'APPROVED' || sellerStatus === 'REJECTED' ? (
         status
@@ -121,7 +122,7 @@ export default function SellerApplyScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 16 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

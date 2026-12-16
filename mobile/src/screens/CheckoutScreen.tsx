@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import type { SellerDelivery } from '../api/types';
-import { Button, Field } from '../components/ui';
+import { Button, Field, BackBar } from '../components/ui';
 import { lineKey, removeLines, useCart } from '../lib/cart';
 import { feeLabel, isSameCity, isWithinState, optionLabel } from '../lib/delivery';
 import { formatMoney } from '../lib/money';
@@ -102,9 +102,7 @@ export default function CheckoutScreen({ route, navigation }: Props) {
   const card = { backgroundColor: t.surface, borderColor: t.line };
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <TouchableOpacity onPress={() => navigation.goBack()}>
-        <Text style={{ color: t.primary, marginBottom: 12 }}>← Back</Text>
-      </TouchableOpacity>
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Checkout</Text>
 
       {lines.length === 0 && (
@@ -200,7 +198,7 @@ export default function CheckoutScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 14 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 14 },
   h: { fontSize: 17, fontWeight: '700', marginBottom: 10 },

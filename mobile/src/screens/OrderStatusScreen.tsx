@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
 import type { OrderStatus, OrderWithPayment } from '../api/types';
@@ -65,6 +66,7 @@ export default function OrderStatusScreen({ route }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container}>
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Order</Text>
       <Text style={[styles.mono, { color: t.muted }]}>{order.id}</Text>
 
@@ -205,7 +207,7 @@ function DeliveryProgress({ status }: { status: OrderStatus }) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   center: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 4 },
   mono: { fontSize: 12, marginBottom: 18, fontFamily: 'Courier' },

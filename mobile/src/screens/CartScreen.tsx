@@ -3,6 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { lineKey, removeLines, setQuantity, useCart, type CartLine } from '../lib/cart';
 import { formatMoney } from '../lib/money';
 import type { RootStackParamList } from '../navigation';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Cart'>;
@@ -16,9 +17,7 @@ export default function CartScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page}>
-      <TouchableOpacity onPress={() => navigation.goBack()}>
-        <Text style={{ color: t.primary, marginBottom: 12 }}>← Back</Text>
-      </TouchableOpacity>
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Your cart</Text>
 
       {groups.length === 0 && (
@@ -73,7 +72,7 @@ export default function CartScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 14 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 14 },
   line: { flexDirection: 'row', gap: 12, paddingBottom: 12, marginBottom: 12, borderBottomWidth: 1 },

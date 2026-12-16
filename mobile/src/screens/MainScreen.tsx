@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api, imageUrl } from '../api/client';
 import type { FundsSummary, Product, User } from '../api/types';
@@ -23,6 +24,7 @@ const greeting = () => {
 /** The signed-in home. Buyers get a buyer dashboard; approved sellers also get the seller workspace. */
 export default function MainScreen({ navigation }: Props) {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const { user, isSeller, sellerStatus, signOut } = useAccount();
   const [tab, setTab] = useState<TabId>('home');
   const cart = useCart();
@@ -57,14 +59,14 @@ export default function MainScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.flex, { backgroundColor: t.paper }]}>
-      <View style={[styles.header, { backgroundColor: t.primary }]}>
+      <View style={[styles.header, { backgroundColor: t.hero, paddingTop: insets.top + 14 }]}>
         <Text style={styles.hBrand}>PayTight</Text>
         <Text style={styles.hTitle}>
           {greeting()}, {user.fullName.split(' ')[0]}
         </Text>
         <View style={styles.chips}>
           <View style={styles.chip}><Text style={styles.chipText}>{isSeller ? 'Seller account' : 'Buyer account'}</Text></View>
-          <TouchableOpacity style={styles.chip} onPress={() => navigation.navigate('Cart')} accessibilityRole="button">
+          <TouchableOpacity style={[styles.chip, styles.chipTap]} onPress={() => navigation.navigate('Cart')} accessibilityRole="button" accessibilityLabel={`Cart, ${cart.count} items`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
             <Text style={styles.chipText}>Cart ({cart.count})</Text>
           </TouchableOpacity>
           {!isSeller && sellerStatus === 'PENDING' && <View style={styles.chip}><Text style={styles.chipText}>Seller application in review</Text></View>}
@@ -75,13 +77,17 @@ export default function MainScreen({ navigation }: Props) {
         {content}
       </ScrollView>
 
-      <View style={[styles.tabbar, { backgroundColor: t.surface, borderColor: t.line }]} accessibilityRole="tablist">
-        {tabs.map((x) => (
-          <TouchableOpacity key={x.id} style={styles.tab} onPress={() => setTab(x.id)} accessibilityRole="tab" accessibilityState={{ selected: current === x.id }}>
-            <View style={[styles.tabDot, { backgroundColor: current === x.id ? t.primary : 'transparent' }]} />
-            <Text style={{ color: current === x.id ? t.primary : t.muted, fontWeight: current === x.id ? '700' : '500', fontSize: 12 }}>{x.label}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={[styles.tabbar, { backgroundColor: t.surface, borderColor: t.line, paddingBottom: Math.max(insets.bottom, 10) + 6 }]} accessibilityRole="tablist">
+        {tabs.map((x) => {
+          const on = current === x.id;
+          return (
+            <TouchableOpacity key={x.id} style={styles.tab} onPress={() => setTab(x.id)} accessibilityRole="tab" accessibilityLabel={x.label} accessibilityState={{ selected: on }} activeOpacity={0.7}>
+              <View style={[styles.tabPill, { backgroundColor: on ? t.primarySoft : 'transparent' }]}>
+                <Text style={{ color: on ? t.primary : t.muted, fontWeight: on ? '800' : '600', fontSize: 13 }} numberOfLines={1}>{x.label}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -269,21 +275,22 @@ function Account({ user, isSeller, sellerStatus, onApply, onRefund, onSecurity, 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingTop: 56, paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  header: { paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
   hBrand: { color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: '600', marginBottom: 4 },
   hTitle: { color: '#fff', fontSize: 22, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   chipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  chipTap: { paddingVertical: 8, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
   content: { padding: 20, paddingBottom: 28 },
-  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingBottom: 18, paddingTop: 8 },
-  tab: { flex: 1, alignItems: 'center', gap: 4 },
-  tabDot: { width: 18, height: 3, borderRadius: 2 },
+  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8, paddingHorizontal: 4 },
+  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  tabPill: { minHeight: 40, borderRadius: 20, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', marginHorizontal: 2 },
   card: { borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 14 },
   h2: { fontSize: 17, fontWeight: '700', marginBottom: 10, marginTop: 6 },
   h3: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 12 },
-  btn: { borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
+  btn: { borderRadius: 14, paddingVertical: 15, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
   kpi: { width: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 14, padding: 14 },

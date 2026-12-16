@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { FundsSummary, PayoutAccountInfo, PayoutRequestRow } from '../api/types';
 import { formatMoney } from '../lib/money';
 import { useDevIdentity } from '../lib/useDevIdentity';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 
 /** A view of the seller's sales and payouts. This is not a wallet: PayTight's licensed partner holds the money. */
@@ -65,6 +66,7 @@ export default function SellerPayoutsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Sales and payouts</Text>
       <Text style={{ color: t.inkSoft, lineHeight: 21, marginBottom: 16 }}>This is a view of your sales, not a wallet. Payments are held by PayTight’s licensed payment partner until they’re released.</Text>
       {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
@@ -165,7 +167,7 @@ export default function SellerPayoutsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 8 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
   h: { fontSize: 17, fontWeight: '700', marginBottom: 8 },

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
 import type { MySession } from '../api/types';
-import { Button, Field } from '../components/ui';
+import { Button, Field, BackBar } from '../components/ui';
 import type { RootStackParamList } from '../navigation';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
@@ -57,9 +57,7 @@ export default function SecurityScreen({ navigation }: Props) {
   const card = { backgroundColor: t.surface, borderColor: t.line };
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <TouchableOpacity onPress={() => navigation.goBack()}>
-        <Text style={{ color: t.primary, marginBottom: 12 }}>← Back</Text>
-      </TouchableOpacity>
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Security</Text>
 
       <View style={[styles.card, card]}>
@@ -102,7 +100,7 @@ export default function SecurityScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 14 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16 },
   h: { fontSize: 17, fontWeight: '700', marginBottom: 10 },

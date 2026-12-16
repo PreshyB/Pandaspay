@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
 import { useDevIdentity } from '../lib/useDevIdentity';
@@ -113,6 +114,7 @@ export default function SellerNewProductScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container}>
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>List a product</Text>
       <Text style={[styles.body, { color: t.inkSoft }]}>
         Create a product and get a unique code to share on WhatsApp, Instagram, Facebook or TikTok.
@@ -245,7 +247,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 6 },
   body: { fontSize: 15, lineHeight: 21, marginBottom: 18 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },

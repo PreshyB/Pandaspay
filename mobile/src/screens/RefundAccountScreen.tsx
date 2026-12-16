@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { api } from '../api/client';
 import type { RefundAccountInfo } from '../api/types';
-import { Button, Field } from '../components/ui';
+import { Button, Field, BackBar } from '../components/ui';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
 
@@ -40,6 +40,7 @@ export default function RefundAccountScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <BackBar />
       <Text style={[styles.title, { color: t.ink }]}>Refund account</Text>
       <Text style={{ color: t.inkSoft, lineHeight: 21, marginBottom: 16 }}>If a refund is ever approved, this is where we’d send it. Use a bank account in your own name.</Text>
       {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
@@ -78,7 +79,7 @@ export default function RefundAccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   title: { fontSize: 24, fontWeight: '600', marginBottom: 8 },
   card: { borderWidth: 1, borderRadius: 16, padding: 18 },
   note: { borderRadius: 8, padding: 10, marginBottom: 12 },

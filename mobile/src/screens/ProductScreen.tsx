@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
+import { BackBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 import { api, imageUrl } from '../api/client';
 import type { Product } from '../api/types';
@@ -94,6 +95,7 @@ export default function ProductScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <BackBar />
       {product.images?.length ? (
         <Image
           source={{ uri: imageUrl([...product.images].sort((a, b) => a.position - b.position)[0].id) }}
@@ -164,8 +166,8 @@ export default function ProductScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, paddingTop: 72 },
-  scroll: { padding: 20, paddingTop: 72, paddingBottom: 48 },
+  container: { flex: 1, padding: 20, paddingTop: 8 },
+  scroll: { padding: 20, paddingTop: 8, paddingBottom: 48 },
   method: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 8 },
   photo: { width: '100%', height: 240, borderRadius: 16, marginBottom: 16, backgroundColor: '#ddd' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
