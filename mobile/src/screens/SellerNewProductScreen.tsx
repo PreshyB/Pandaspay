@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Image, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { BackBar } from '../components/ui';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BackBar, Button, Card, EmptyState, Field, LinkButton, SectionHead, StickyBar } from '../components/ui';
 import { useTokens } from '../theme/tokens';
 import { api } from '../api/client';
 import { useDevIdentity } from '../lib/useDevIdentity';
@@ -24,6 +24,7 @@ export default function SellerNewProductScreen({ navigation }: Props) {
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [createdSlug, setCreatedSlug] = useState<string | null>(null);
+  const [createdTitle, setCreatedTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -68,6 +69,7 @@ export default function SellerNewProductScreen({ navigation }: Props) {
       setPhotoNote(failed ? `${failed} photo${failed === 1 ? '' : 's'} could not be uploaded. Add ${failed === 1 ? 'it' : 'them'} again from Products → Photos.` : null);
       setPhotos([]);
       setCreatedSlug(product.slug);
+      setCreatedTitle(title.trim());
       setTitle('');
       setDescription('');
       setPrice('');
@@ -102,166 +104,134 @@ export default function SellerNewProductScreen({ navigation }: Props) {
   if (loading) return null;
   if (!seller) {
     return (
-      <View style={[styles.container, { backgroundColor: t.paper }]}>
-        <Text style={[styles.title, { color: t.ink }]}>Start selling first</Text>
-        <Text style={[styles.body, { color: t.inkSoft }]}>Only approved sellers can list products.</Text>
-        <TouchableOpacity style={[styles.button, { backgroundColor: t.primary }]} onPress={() => navigation.navigate('SellerApply')}>
-          <Text style={styles.buttonText}>Start selling</Text>
-        </TouchableOpacity>
+      <View style={[styles.flex, { backgroundColor: t.paper }]}>
+        <ScrollView contentContainerStyle={styles.container}>
+          <BackBar />
+          <EmptyState title="Start selling first" body="Only approved sellers can list products." actionTitle="Start selling" onAction={() => navigation.navigate('SellerApply')} />
+        </ScrollView>
       </View>
     );
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container}>
-      <BackBar />
-      <Text style={[styles.title, { color: t.ink }]}>List a product</Text>
-      <Text style={[styles.body, { color: t.inkSoft }]}>
-        Create a product and get a unique code to share on WhatsApp, Instagram, Facebook or TikTok.
-      </Text>
-
-      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
-        <Field label="Product title" value={title} onChangeText={setTitle} tokens={t} placeholder="Ankara fabric, 6 yards" />
-        <Field label="Description" value={description} onChangeText={setDescription} tokens={t} multiline />
-        <Field label="Price (NGN)" value={price} onChangeText={setPrice} tokens={t} keyboardType="numeric" />
-        {combos.length === 0 && <Field label="Stock" value={stock} onChangeText={setStock} tokens={t} keyboardType="numeric" />}
-
-        <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Sizes, colours or other choices (optional)</Text>
-        {optRows.map((r, i) => (
-          <View key={i} style={styles.optRow}>
-            <TextInput
-              style={[styles.input, { borderColor: t.lineStrong, color: t.ink, flex: 1 }]}
-              value={r.name}
-              placeholderTextColor={t.muted}
-              placeholder="Name, e.g. Size"
-              onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, name: v } : x)))}
-            />
-            <TextInput
-              style={[styles.input, { borderColor: t.lineStrong, color: t.ink, flex: 2 }]}
-              value={r.values}
-              placeholderTextColor={t.muted}
-              placeholder="Values, e.g. S, M, L"
-              onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, values: v } : x)))}
-            />
+  if (createdSlug) {
+    return (
+      <View style={[styles.flex, { backgroundColor: t.paper }]}>
+        <ScrollView contentContainerStyle={styles.container}>
+          <BackBar onPress={() => navigation.navigate('Main')} label="Dashboard" />
+          <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+            <View style={[styles.tick, { backgroundColor: t.protectedSoft }]}><Text style={{ color: t.protected, fontSize: 40, fontWeight: '800' }}>✓</Text></View>
+            <Text style={{ color: t.ink, fontSize: 26, fontWeight: '800', marginTop: 16, textAlign: 'center' }}>Product listed</Text>
+            {createdTitle ? <Text style={{ color: t.inkSoft, marginTop: 4, textAlign: 'center' }} numberOfLines={2}>{createdTitle}</Text> : null}
           </View>
-        ))}
-        {optRows.length < 3 && (
-          <TouchableOpacity onPress={() => setOptRows((rows) => [...rows, { name: '', values: '' }])} style={{ marginBottom: 12 }}>
-            <Text style={{ color: t.primary }}>+ Add another choice (like Colour)</Text>
-          </TouchableOpacity>
-        )}
-        {combos.length > 0 && (
-          <View style={{ marginBottom: 12 }}>
-            <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>How many do you have of each?</Text>
-            {combos.map((c) => (
-              <View key={comboKey(c)} style={styles.comboRow}>
-                <Text style={{ color: t.ink, flex: 1 }}>{comboName(c)}</Text>
-                <TextInput
-                  style={[styles.input, { borderColor: t.lineStrong, color: t.ink, width: 80, textAlign: 'center' }]}
-                  keyboardType="numeric"
-                  value={comboStock[comboKey(c)] ?? '1'}
-                  onChangeText={(v) => setComboStock((cur) => ({ ...cur, [comboKey(c)]: v.replace(/\D/g, '') }))}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-
-        <Text style={{ color: t.muted, fontSize: 13, marginBottom: 6 }}>Photos (the first is the cover)</Text>
-        <View style={styles.photoRow}>
-          {photos.map((p, i) => (
-            <TouchableOpacity key={p.uri} onPress={() => setPhotos((cur) => cur.filter((x) => x.uri !== p.uri))} accessibilityLabel={`Remove photo ${i + 1}`}>
-              <Image source={{ uri: p.uri }} style={styles.photo} />
-              <View style={styles.photoX}><Text style={{ color: '#fff', fontSize: 11 }}>✕</Text></View>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {photos.length < MAX_PHOTOS && (
-          <View style={styles.photoRow}>
-            <TouchableOpacity style={[styles.photoBtn, { borderColor: t.primary }]} onPress={() => addPhotos('library')}>
-              <Text style={{ color: t.primary, fontWeight: '600' }}>Choose photos</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.photoBtn, { borderColor: t.primary }]} onPress={() => addPhotos('camera')}>
-              <Text style={{ color: t.primary, fontWeight: '600' }}>Take a photo</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
-
-        <TouchableOpacity
-          style={[styles.button, { backgroundColor: t.primary, opacity: submitting ? 0.6 : 1 }]}
-          disabled={submitting || !title || !price || !seller}
-          onPress={handleCreateProduct}
-        >
-          <Text style={styles.buttonText}>{submitting ? 'Creating…' : 'Create product & get code'}</Text>
-        </TouchableOpacity>
-
-        {createdSlug && (
-          <View style={styles.createdProduct}>
-            {photoNote && <Text style={{ color: t.amber }}>{photoNote}</Text>}
-            <Text style={{ color: t.ink }}>
-              Product code: <Text style={[styles.mono, { color: t.primary }]}>{createdSlug}</Text>
-            </Text>
-            <TouchableOpacity
-              style={[styles.shareButton, { borderColor: t.lineStrong }]}
-              onPress={shareProductCode}
-            >
-              <Text style={{ color: t.primary, fontWeight: '600' }}>Share product code</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+          <Card tone="primary" style={{ alignItems: 'center' }}>
+            <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>PRODUCT CODE</Text>
+            <Text style={{ color: t.primary, fontSize: 30, fontWeight: '800', letterSpacing: 2, marginVertical: 6 }} selectable>{createdSlug}</Text>
+            <Text style={{ color: t.inkSoft, textAlign: 'center', lineHeight: 21 }}>Send this code to buyers on WhatsApp, Instagram or TikTok.</Text>
+          </Card>
+          {photoNote && <Card tone="amber"><Text style={{ color: t.amber, fontWeight: '600', lineHeight: 21 }}>{photoNote}</Text></Card>}
+          {error && <Text style={{ color: t.alert, fontWeight: '600' }}>{error}</Text>}
+        </ScrollView>
+        <StickyBar>
+          <Button title="Share product code" onPress={shareProductCode} />
+          <View style={{ height: 8 }} />
+          <Button title="List another product" variant="secondary" onPress={() => setCreatedSlug(null)} />
+          <LinkButton title="Back to dashboard" onPress={() => navigation.navigate('Main')} muted />
+        </StickyBar>
       </View>
-    </ScrollView>
-  );
-}
+    );
+  }
 
-function Field({
-  label,
-  value,
-  onChangeText,
-  tokens: t,
-  ...rest
-}: {
-  label: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  tokens: ReturnType<typeof useTokens>;
-  placeholder?: string;
-  multiline?: boolean;
-  keyboardType?: 'default' | 'numeric';
-  autoCapitalize?: 'none' | 'sentences';
-}) {
+  const priceNum = Number(price);
+  const ready = !!title.trim() && priceNum > 0;
+  const missing = !title.trim() ? 'Add a title' : !(priceNum > 0) ? 'Add a price' : '';
+
   return (
-    <View style={{ marginBottom: 12 }}>
-      <Text style={[styles.label, { color: t.muted }]}>{label}</Text>
-      <TextInput
-        style={[styles.input, { borderColor: t.lineStrong, color: t.ink }, rest.multiline && { minHeight: 70, textAlignVertical: 'top' }]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholderTextColor={t.muted}
-        {...rest}
-      />
-    </View>
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.paper }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <BackBar />
+        <Text style={[styles.title, { color: t.ink }]}>List a product</Text>
+        <Text style={[styles.body, { color: t.inkSoft }]}>You get a unique code to share on WhatsApp, Instagram, Facebook or TikTok.</Text>
+
+        <SectionHead title="Photos" step={1} hint="The first photo is the cover. Clear photos sell faster." />
+        <Card>
+          {photos.length > 0 && (
+            <View style={styles.photoRow}>
+              {photos.map((p, i) => (
+                <TouchableOpacity key={p.uri} onPress={() => setPhotos((cur) => cur.filter((x) => x.uri !== p.uri))} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`}>
+                  <Image source={{ uri: p.uri }} style={styles.photo} />
+                  {i === 0 && <View style={[styles.cover, { backgroundColor: t.primary }]}><Text style={{ color: t.onPrimary, fontSize: 10, fontWeight: '800' }}>COVER</Text></View>}
+                  <View style={styles.photoX}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>✕</Text></View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          {photos.length < MAX_PHOTOS ? (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button title="Choose photos" variant="soft" onPress={() => addPhotos('library')} style={{ flex: 1 }} />
+              <Button title="Take a photo" variant="soft" onPress={() => addPhotos('camera')} style={{ flex: 1 }} />
+            </View>
+          ) : (
+            <Text style={{ color: t.muted }}>You’ve added the maximum of {MAX_PHOTOS} photos.</Text>
+          )}
+        </Card>
+
+        <SectionHead title="Details" step={2} />
+        <Card>
+          <Field label="Product title" value={title} onChangeText={setTitle} placeholder="Ankara fabric, 6 yards" />
+          <Field label="Description (optional)" value={description} onChangeText={setDescription} multiline hint="Size, material, condition: whatever a buyer would ask." />
+          <Field label="Price (₦)" value={price} onChangeText={(v) => setPrice(v.replace(/[^0-9.]/g, ''))} keyboardType="numeric" placeholder="e.g. 15000" />
+          {combos.length === 0 && <Field label="How many do you have?" value={stock} onChangeText={(v) => setStock(v.replace(/\D/g, ''))} keyboardType="numeric" />}
+        </Card>
+
+        <SectionHead title="Sizes or colours" step={3} hint="Optional. Add choices like Size: S, M, L and set stock for each." />
+        <Card>
+          {optRows.map((r, i) => (
+            <View key={i} style={styles.optRow}>
+              <View style={{ flex: 1 }}>
+                <Field label={i === 0 ? 'Name' : `Choice ${i + 1} name`} value={r.name} placeholder="e.g. Size" onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
+              </View>
+              <View style={{ flex: 1.5 }}>
+                <Field label="Values" value={r.values} placeholder="S, M, L" onChangeText={(v) => setOptRows((rows) => rows.map((x, j) => (j === i ? { ...x, values: v } : x)))} />
+              </View>
+            </View>
+          ))}
+          {optRows.length < 3 && <LinkButton title="+ Add another choice (like Colour)" onPress={() => setOptRows((rows) => [...rows, { name: '', values: '' }])} align="left" />}
+          {combos.length > 0 && (
+            <View style={{ marginTop: 10 }}>
+              <Text style={{ color: t.ink, fontWeight: '700', marginBottom: 8 }}>How many of each?</Text>
+              {combos.map((c) => (
+                <View key={comboKey(c)} style={[styles.comboRow, { borderColor: t.line }]}>
+                  <Text style={{ color: t.ink, flex: 1, fontWeight: '600' }}>{comboName(c)}</Text>
+                  <View style={{ width: 96 }}>
+                    <Field label="" value={comboStock[comboKey(c)] ?? '1'} keyboardType="numeric" onChangeText={(v) => setComboStock((cur) => ({ ...cur, [comboKey(c)]: v.replace(/\D/g, '') }))} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </Card>
+
+        {error && <Card tone="alert"><Text style={{ color: t.alert, fontWeight: '600' }}>{error}</Text></Card>}
+      </ScrollView>
+
+      <StickyBar>
+        <Button title="Create product and get code" busy={submitting} disabled={!ready} onPress={handleCreateProduct} />
+        {!ready && <Text style={{ color: t.muted, textAlign: 'center', marginTop: 8, fontSize: 13 }}>{missing} to continue</Text>}
+      </StickyBar>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 8, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '600', marginBottom: 6 },
-  body: { fontSize: 15, lineHeight: 21, marginBottom: 18 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 18 },
-  label: { fontSize: 13, marginBottom: 6 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  button: { borderRadius: 10, paddingVertical: 13, alignItems: 'center', marginTop: 4 },
-  buttonText: { color: 'white', fontWeight: '600', fontSize: 15 },
-  mono: { fontFamily: 'Courier', fontWeight: '600' },
-  optRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
-  photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  photo: { width: 72, height: 72, borderRadius: 10 },
-  photoX: { position: 'absolute', top: 3, right: 3, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
-  photoBtn: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  createdProduct: { marginTop: 14, gap: 12 },
-  shareButton: { borderWidth: 1, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  flex: { flex: 1 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 28 },
+  title: { fontSize: 28, fontWeight: '800', marginBottom: 6 },
+  body: { fontSize: 15, lineHeight: 22, marginBottom: 18 },
+  optRow: { flexDirection: 'row', gap: 10 },
+  comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
+  photo: { width: 84, height: 84, borderRadius: 14 },
+  cover: { position: 'absolute', left: 6, bottom: 6, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
+  photoX: { position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 14, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
 });

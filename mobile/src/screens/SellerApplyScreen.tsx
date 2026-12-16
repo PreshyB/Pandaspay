@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { api } from '../api/client';
-import { Button, Field, BackBar } from '../components/ui';
+import { BackBar, Button, Card, ChoiceRow, Field, LinkButton, StickyBar } from '../components/ui';
 import type { RootStackParamList } from '../navigation';
 import { useAccount } from '../lib/useDevIdentity';
 import { useTokens } from '../theme/tokens';
@@ -31,6 +31,8 @@ export default function SellerApplyScreen({ navigation }: Props) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const STEPS = ['Business', 'Identity', 'Review'];
+  const canNext = step === 0 ? businessName.trim().length >= 2 && storeState.trim().length >= 2 : step === 1 ? !!idType && idLast4.length === 4 : true;
 
   async function submit() {
     setBusy(true);
@@ -53,77 +55,112 @@ export default function SellerApplyScreen({ navigation }: Props) {
     }
   }
 
-  const status = (
-    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
-      <Text style={{ color: t.ink, lineHeight: 22 }}>
-        {sellerStatus === 'PENDING'
-          ? 'Your application is with the PayTight team. Once it is approved you can list products here.'
-          : sellerStatus === 'APPROVED'
-            ? 'You are approved. You can list products now.'
-            : `Your application was not approved.${user?.sellerReviewNote ? ` Reason: ${user.sellerReviewNote}` : ''}`}
-      </Text>
-      <View style={{ marginTop: 14 }}>
-        <Button title={sellerStatus === 'APPROVED' ? 'Go to dashboard' : 'Back to dashboard'} onPress={() => navigation.navigate('Main')} />
+  const decided = sellerStatus === 'PENDING' || sellerStatus === 'APPROVED' || sellerStatus === 'REJECTED';
+
+  if (decided) {
+    const tone = sellerStatus === 'APPROVED' ? 'protected' : sellerStatus === 'PENDING' ? 'amber' : 'alert';
+    const color = sellerStatus === 'APPROVED' ? t.protected : sellerStatus === 'PENDING' ? t.amber : t.alert;
+    return (
+      <View style={[styles.flex, { backgroundColor: t.paper }]}>
+        <ScrollView contentContainerStyle={styles.container}>
+          <BackBar />
+          <Text style={[styles.title, { color: t.ink }]}>Start selling</Text>
+          <Card tone={tone}>
+            <Text style={{ color, fontWeight: '800', fontSize: 18 }}>
+              {sellerStatus === 'APPROVED' ? 'You’re approved' : sellerStatus === 'PENDING' ? 'Application in review' : 'Application not approved'}
+            </Text>
+            <Text style={{ color: t.inkSoft, lineHeight: 22, marginTop: 6 }}>
+              {sellerStatus === 'PENDING'
+                ? 'Your application is with the PayTight team. Once it’s approved you can list products here.'
+                : sellerStatus === 'APPROVED'
+                  ? 'You can list products now.'
+                  : `We couldn’t approve it this time.${user?.sellerReviewNote ? ` Reason: ${user.sellerReviewNote}` : ''}`}
+            </Text>
+          </Card>
+        </ScrollView>
+        <StickyBar>
+          <Button title={sellerStatus === 'APPROVED' ? 'Go to my dashboard' : 'Back to dashboard'} onPress={() => navigation.navigate('Main')} />
+        </StickyBar>
       </View>
-    </View>
-  );
+    );
+  }
 
   return (
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <BackBar />
-      <Text style={[styles.title, { color: t.ink }]}>Start selling</Text>
-      {sellerStatus === 'PENDING' || sellerStatus === 'APPROVED' || sellerStatus === 'REJECTED' ? (
-        status
-      ) : (
-        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.line }]}>
-          <Text style={{ color: t.muted, marginBottom: 12, fontWeight: '600' }}>Step {step + 1} of 3 · {['Business', 'Identity', 'Review'][step]}</Text>
-          {step === 0 && (
-            <>
-              <Text style={{ color: t.inkSoft, marginBottom: 14, lineHeight: 21 }}>Tell us about your business. We review every seller before they can list.</Text>
-              <Field label="Business or shop name" value={businessName} onChangeText={setBusinessName} />
-              <Field label="Instagram / WhatsApp / TikTok link (optional)" value={socialLink} onChangeText={setSocialLink} autoCapitalize="none" />
-              <Field label="State you ship from" value={storeState} onChangeText={setStoreState} placeholder="Lagos" />
-              <Field label="City (optional)" value={storeCity} onChangeText={setStoreCity} />
-              <Field label="What do you sell? (optional)" value={note} onChangeText={setNote} multiline />
-              <Button title="Continue" disabled={businessName.trim().length < 2 || storeState.trim().length < 2} onPress={() => setStep(1)} />
-            </>
-          )}
-          {step === 1 && (
-            <>
-              <Text style={{ color: t.inkSoft, marginBottom: 14, lineHeight: 21 }}>Tell us which ID you hold. Only its type and last 4 digits are kept. Never type the full number.</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-                {ID_TYPES.map(([v, l]) => (
-                  <TouchableOpacity key={v} onPress={() => setIdType(v)} style={[styles.chip, { borderColor: idType === v ? t.primary : t.lineStrong, backgroundColor: idType === v ? t.primarySoft : 'transparent' }]}>
-                    <Text style={{ color: idType === v ? t.primary : t.ink }}>{l}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Field label="Last 4 digits of that ID" value={idLast4} onChangeText={(v) => setIdLast4(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} />
-              <Button title="Continue" disabled={!idType || idLast4.length !== 4} onPress={() => setStep(2)} />
-              <TouchableOpacity style={{ marginTop: 12 }} onPress={() => setStep(0)}><Text style={{ color: t.primary }}>Back</Text></TouchableOpacity>
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <Text style={{ color: t.ink, fontWeight: '700', marginBottom: 8 }}>Check your details</Text>
-              <Text style={{ color: t.inkSoft, lineHeight: 22 }}>Store: {businessName.trim()}</Text>
-              <Text style={{ color: t.inkSoft, lineHeight: 22 }}>Ships from: {[storeCity.trim(), storeState.trim()].filter(Boolean).join(', ')}</Text>
-              <Text style={{ color: t.inkSoft, lineHeight: 22, marginBottom: 12 }}>Identity: {ID_TYPES.find(([v]) => v === idType)?.[1]} ending {idLast4}</Text>
-              {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
-              <Button title="Send application" busy={busy} onPress={submit} />
-              <Text style={{ color: t.muted, fontSize: 12, marginTop: 10 }}>Test version: IDs and bank accounts aren’t checked with a provider yet. You add your payout bank account after approval.</Text>
-              <TouchableOpacity style={{ marginTop: 12 }} disabled={busy} onPress={() => setStep(1)}><Text style={{ color: t.primary }}>Back</Text></TouchableOpacity>
-            </>
-          )}
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.paper }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <BackBar onPress={step > 0 ? () => setStep(step - 1) : undefined} />
+        <Text style={[styles.title, { color: t.ink }]}>Start selling</Text>
+        <View style={styles.progress} accessibilityLabel={`Step ${step + 1} of 3`}>
+          {STEPS.map((_, i) => (
+            <View key={i} style={[styles.seg, { backgroundColor: i <= step ? t.primary : t.line }]} />
+          ))}
         </View>
-      )}
-    </ScrollView>
+        <Text style={{ color: t.muted, fontWeight: '700', marginBottom: 14 }}>Step {step + 1} of 3 · {STEPS[step]}</Text>
+
+        {step === 0 && (
+          <Card>
+            <Text style={{ color: t.inkSoft, marginBottom: 16, lineHeight: 22 }}>Tell us about your business. We review every seller before they can list.</Text>
+            <Field label="Business or shop name" value={businessName} onChangeText={setBusinessName} />
+            <Field label="Instagram / WhatsApp / TikTok link (optional)" value={socialLink} onChangeText={setSocialLink} autoCapitalize="none" />
+            <Field label="State you ship from" value={storeState} onChangeText={setStoreState} placeholder="Lagos" />
+            <Field label="City (optional)" value={storeCity} onChangeText={setStoreCity} />
+            <Field label="What do you sell? (optional)" value={note} onChangeText={setNote} multiline />
+          </Card>
+        )}
+
+        {step === 1 && (
+          <View>
+            <Card tone="primary">
+              <Text style={{ color: t.inkSoft, lineHeight: 22 }}>Pick the ID you hold. We only keep its type and the last 4 digits. Never type the full number.</Text>
+            </Card>
+            <Text style={[styles.h2, { color: t.ink }]}>Which ID?</Text>
+            {ID_TYPES.map(([v, l]) => (
+              <ChoiceRow key={v} title={l} selected={idType === v} onPress={() => setIdType(v)} />
+            ))}
+            <View style={{ height: 8 }} />
+            <Field label="Last 4 digits of that ID" value={idLast4} onChangeText={(v) => setIdLast4(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} />
+          </View>
+        )}
+
+        {step === 2 && (
+          <Card>
+            <Text style={[styles.h2, { color: t.ink }]}>Check your details</Text>
+            <ReviewLine label="Shop" value={businessName.trim()} onEdit={() => setStep(0)} />
+            <ReviewLine label="Ships from" value={[storeCity.trim(), storeState.trim()].filter(Boolean).join(', ')} onEdit={() => setStep(0)} />
+            <ReviewLine label="Identity" value={`${ID_TYPES.find(([v]) => v === idType)?.[1]} ending ${idLast4}`} onEdit={() => setStep(1)} last />
+            {error && <Text style={{ color: t.alert, marginTop: 12, fontWeight: '600' }}>{error}</Text>}
+            <Text style={{ color: t.muted, fontSize: 13, marginTop: 14, lineHeight: 19 }}>Test version: IDs aren’t checked with a provider yet. You add your payout bank account after approval.</Text>
+          </Card>
+        )}
+      </ScrollView>
+
+      <StickyBar>
+        <Button title={step === 2 ? 'Send application' : 'Continue'} busy={busy} disabled={!canNext} onPress={step === 2 ? submit : () => setStep(step + 1)} />
+        {step > 0 && <LinkButton title="Back" onPress={() => setStep(step - 1)} muted />}
+      </StickyBar>
+    </KeyboardAvoidingView>
+  );
+}
+
+function ReviewLine({ label, value, onEdit, last }: { label: string; value: string; onEdit: () => void; last?: boolean }) {
+  const t = useTokens();
+  return (
+    <View style={[styles.reviewRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700' }}>{label.toUpperCase()}</Text>
+        <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', marginTop: 2 }}>{value}</Text>
+      </View>
+      <LinkButton title="Edit" onPress={onEdit} align="right" />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 8, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '600', marginBottom: 16 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 18 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  flex: { flex: 1 },
+  container: { padding: 20, paddingTop: 8, paddingBottom: 28 },
+  title: { fontSize: 28, fontWeight: '800', marginBottom: 14 },
+  progress: { flexDirection: 'row', gap: 6, marginBottom: 10 },
+  seg: { flex: 1, height: 6, borderRadius: 3 },
+  h2: { fontSize: 18, fontWeight: '800', marginBottom: 12 },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, minHeight: 64 },
 });

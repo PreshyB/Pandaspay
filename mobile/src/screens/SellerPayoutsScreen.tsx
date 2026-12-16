@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api/client';
 import type { FundsSummary, PayoutAccountInfo, PayoutRequestRow } from '../api/types';
 import { formatMoney } from '../lib/money';
 import { useDevIdentity } from '../lib/useDevIdentity';
-import { BackBar } from '../components/ui';
-import { useTokens } from '../theme/tokens';
+import { BackBar, Button, Card, EmptyState, Field, LinkButton, Pill, Row, SectionHead } from '../components/ui';
+import { shadow, useTokens } from '../theme/tokens';
 
 /** A view of the seller's sales and payouts. This is not a wallet: PayTight's licensed partner holds the money. */
 export default function SellerPayoutsScreen() {
@@ -47,132 +47,141 @@ export default function SellerPayoutsScreen() {
   }
 
   if (loading) return null;
-  if (!seller) return <View style={[styles.page, { backgroundColor: t.paper }]}><Text style={{ color: t.ink }}>Seller tools switch on once your application is approved.</Text></View>;
+  if (!seller)
+    return (
+      <View style={[styles.flex, { backgroundColor: t.paper }]}>
+        <ScrollView contentContainerStyle={styles.page}><BackBar /><EmptyState title="Seller tools" body="Seller tools switch on once your application is approved." /></ScrollView>
+      </View>
+    );
 
   const cur = sum?.currency ?? 'NGN';
   const money = (v: string) => formatMoney(v, cur);
   const eligible = sum ? BigInt(sum.eligibleMinor) > BigInt(0) : false;
-  const tiles: Array<[string, string, string]> = sum
-    ? [
-        ['Pending settlement', sum.pendingSettlementMinor, 'Paid by buyers; released after delivery is confirmed or the protection window passes.'],
-        ['Eligible for payout', sum.eligibleMinor, 'Ready for you to request.'],
-        ['Payout requested', sum.payoutRequestedMinor, 'Waiting for PayTight to approve.'],
-        ['Paid out', sum.paidOutMinor, 'Sent to your bank account.'],
-        ['On hold', sum.onHoldMinor, 'A buyer opened a dispute on these.'],
-      ]
-    : [];
-  const card = [styles.card, { backgroundColor: t.surface, borderColor: t.line }];
-  const input = [styles.input, { borderColor: t.lineStrong, color: t.ink }];
+  const canSave = num.length === 10 && !!bank.trim() && !!name.trim();
 
   return (
-    <ScrollView style={{ backgroundColor: t.paper }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <BackBar />
-      <Text style={[styles.title, { color: t.ink }]}>Sales and payouts</Text>
-      <Text style={{ color: t.inkSoft, lineHeight: 21, marginBottom: 16 }}>This is a view of your sales, not a wallet. Payments are held by PayTight’s licensed payment partner until they’re released.</Text>
-      {error && <Text style={{ color: t.alert, marginBottom: 10 }}>{error}</Text>}
-      {!sum && !error && <Text style={{ color: t.muted }}>Loading…</Text>}
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: t.paper }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <BackBar />
+        <Text style={[styles.title, { color: t.ink }]}>Sales and payouts</Text>
+        <Text style={{ color: t.inkSoft, lineHeight: 22, marginBottom: 18 }}>This is a view of your sales, not a wallet. Payments are held by PayTight’s licensed payment partner until they’re released.</Text>
+        {error && <Card tone="alert"><Text style={{ color: t.alert, fontWeight: '600' }}>{error}</Text></Card>}
+        {!sum && !error && <Text style={{ color: t.muted }}>Loading…</Text>}
 
-      {sum && (
-        <>
-          {tiles.map(([title, v, d]) => (
-            <View key={title} style={card}>
-              <Text style={{ color: t.muted, fontSize: 12 }}>{title}</Text>
-              <Text style={{ color: t.ink, fontSize: 22, fontWeight: '700', marginVertical: 2 }}>{money(v)}</Text>
-              <Text style={{ color: t.muted, fontSize: 12 }}>{d}</Text>
+        {sum && (
+          <View>
+            <View style={[styles.lead, { backgroundColor: t.hero }, shadow.card]}>
+              <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' }}>Ready to withdraw</Text>
+              <Text style={{ color: '#fff', fontSize: 34, fontWeight: '800', marginTop: 4 }}>{money(sum.eligibleMinor)}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.8)', marginTop: 6, lineHeight: 20 }}>{eligible ? 'Released to you and ready to request.' : 'Nothing to request yet. Money appears here once a buyer confirms delivery or the protection window ends.'}</Text>
             </View>
-          ))}
-          <Text style={{ color: t.muted, fontSize: 12, marginBottom: 14 }}>Amounts are what you receive after PayTight’s 1% seller fee. The buyer’s 1% protection fee is paid on top and is not taken from you.</Text>
 
-          <View style={card}>
-            <Text style={[styles.h, { color: t.ink }]}>Get paid</Text>
-            {acct && !editing ? (
-              <>
-                <Text style={{ color: t.inkSoft, marginBottom: 8 }}>Payouts go to <Text style={{ fontWeight: '700', color: t.ink }}>{acct.accountName}</Text>, {acct.bankName} {acct.accountNumberMasked}.</Text>
-                <TouchableOpacity onPress={() => setEditing(true)}><Text style={{ color: t.primary, fontWeight: '600' }}>Change account</Text></TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <Text style={{ color: t.muted, marginBottom: 10 }}>Where should released money go? Use a bank account in your own name.</Text>
-                <TextInput style={input} value={bank} onChangeText={setBank} placeholder="Bank" placeholderTextColor={t.muted} />
-                <TextInput style={input} value={name} onChangeText={setName} placeholder="Name on the account" placeholderTextColor={t.muted} />
-                <TextInput style={input} value={num} onChangeText={(v) => setNum(v.replace(/\D/g, ''))} placeholder="10-digit account number" placeholderTextColor={t.muted} keyboardType="number-pad" maxLength={10} />
-                <TouchableOpacity
-                  style={[styles.btn, { backgroundColor: t.primary, opacity: busy || num.length !== 10 || !bank.trim() || !name.trim() ? 0.5 : 1 }]}
-                  disabled={busy || num.length !== 10 || !bank.trim() || !name.trim()}
-                  onPress={() =>
-                    run(async () => {
-                      setAcct(await api.savePayoutAccount(seller.id, { bankName: bank.trim(), accountName: name.trim(), accountNumber: num }));
-                      setEditing(false);
-                      setNum('');
-                    })
-                  }
-                >
-                  <Text style={styles.btnText}>Save account</Text>
-                </TouchableOpacity>
-                <Text style={{ color: t.muted, fontSize: 12, marginTop: 8 }}>Test version: the account name isn’t checked with the bank yet.</Text>
-              </>
-            )}
-            <Text style={{ color: t.muted, marginVertical: 12 }}>Payout limits: <Text style={{ fontWeight: '700' }}>to be confirmed.</Text> Any daily limit will be shown here before you ask.</Text>
+            <Card>
+              <Row label="Awaiting delivery" value={money(sum.pendingSettlementMinor)} />
+              <Row label="Payout requested" value={money(sum.payoutRequestedMinor)} />
+              <Row label="Paid out" value={money(sum.paidOutMinor)} />
+              <Row label="On hold (disputes)" value={money(sum.onHoldMinor)} tone={sum.onHoldMinor === '0' ? 'muted' : undefined} />
+              <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: 4 }}>Amounts are what you receive after PayTight’s 1% seller fee. The buyer’s 1% protection fee is paid on top and isn’t taken from you.</Text>
+            </Card>
 
-            {!confirming ? (
-              <TouchableOpacity
-                style={[styles.btn, { backgroundColor: t.primary, opacity: busy || !acct || !eligible ? 0.5 : 1 }]}
-                disabled={busy || !acct || !eligible}
-                onPress={() => setConfirming(true)}
-              >
-                <Text style={styles.btnText}>{eligible ? `Request payout of ${money(sum.eligibleMinor)}` : 'Nothing to request yet'}</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={[styles.notice, { backgroundColor: t.amberSoft }]}>
-                <Text style={{ color: t.ink, lineHeight: 21 }}>
-                  <Text style={{ fontWeight: '700' }}>Confirm: </Text>request {money(sum.eligibleMinor)} to {acct?.accountName}, {acct?.bankName} {acct?.accountNumberMasked}. PayTight reviews every payout request before money moves.
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                  <TouchableOpacity style={[styles.btn, { flex: 1, backgroundColor: t.primary, opacity: busy ? 0.5 : 1 }]} disabled={busy} onPress={() => run(async () => { await api.requestPayout(seller.id); setConfirming(false); load(); })}>
-                    <Text style={styles.btnText}>{busy ? 'Requesting…' : 'Confirm request'}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.btn, { flex: 1, borderWidth: 1, borderColor: t.lineStrong }]} disabled={busy} onPress={() => setConfirming(false)}>
-                    <Text style={{ color: t.ink, fontWeight: '600' }}>Go back</Text>
-                  </TouchableOpacity>
+            <SectionHead title="Where your money goes" />
+            <Card>
+              {acct && !editing ? (
+                <View>
+                  <Text style={{ color: t.ink, fontWeight: '800', fontSize: 17 }}>{acct.accountName}</Text>
+                  <Text style={{ color: t.inkSoft, marginTop: 2 }}>{acct.bankName} · {acct.accountNumberMasked}</Text>
+                  <LinkButton title="Change account" onPress={() => setEditing(true)} align="left" />
                 </View>
+              ) : (
+                <View>
+                  <Text style={{ color: t.inkSoft, lineHeight: 22, marginBottom: 14 }}>Where should released money go? Use a bank account in your own name.</Text>
+                  <Field label="Bank" value={bank} onChangeText={setBank} placeholder="e.g. GTBank" />
+                  <Field label="Name on the account" value={name} onChangeText={setName} />
+                  <Field label="Account number" value={num} onChangeText={(v) => setNum(v.replace(/\D/g, ''))} placeholder="10 digits" keyboardType="number-pad" maxLength={10} />
+                  <Button
+                    title="Save account"
+                    busy={busy}
+                    disabled={!canSave}
+                    onPress={() =>
+                      run(async () => {
+                        setAcct(await api.savePayoutAccount(seller.id, { bankName: bank.trim(), accountName: name.trim(), accountNumber: num }));
+                        setEditing(false);
+                        setNum('');
+                      })
+                    }
+                  />
+                  {editing && <LinkButton title="Cancel" onPress={() => setEditing(false)} muted />}
+                  <Text style={{ color: t.muted, fontSize: 13, marginTop: 10 }}>Test version: the account name isn’t checked with the bank yet.</Text>
+                </View>
+              )}
+            </Card>
+
+            <SectionHead title="Request a payout" />
+            {!confirming ? (
+              <Card>
+                <Text style={{ color: t.muted, lineHeight: 20, marginBottom: 14 }}>Payout limits: to be confirmed. Any daily limit will be shown here before you ask.</Text>
+                <Button title={eligible ? `Request ${money(sum.eligibleMinor)}` : 'Nothing to request yet'} disabled={!acct || !eligible} onPress={() => setConfirming(true)} />
+                {!acct && eligible && <Text style={{ color: t.amber, marginTop: 10, fontWeight: '600' }}>Add your bank account above first.</Text>}
+              </Card>
+            ) : (
+              <Card tone="amber">
+                <Text style={{ color: t.ink, lineHeight: 22 }}>
+                  <Text style={{ fontWeight: '800' }}>Confirm: </Text>request {money(sum.eligibleMinor)} to {acct?.accountName}, {acct?.bankName} {acct?.accountNumberMasked}. PayTight reviews every payout request before money moves.
+                </Text>
+                <View style={{ height: 16 }} />
+                <Button title="Confirm request" busy={busy} onPress={() => run(async () => { await api.requestPayout(seller.id); setConfirming(false); load(); })} />
+                <LinkButton title="Go back" onPress={() => setConfirming(false)} muted />
+              </Card>
+            )}
+
+            {reqs.length > 0 && (
+              <View>
+                <SectionHead title="Payout requests" />
+                <Card>
+                  {reqs.map((r, idx) => (
+                    <View key={r.id} style={[styles.line, idx < reqs.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: t.ink, fontWeight: '800' }}>{money(r.amountMinor)}</Text>
+                        {(r.reviewNote || r.skippedPaymentIds?.length) ? (
+                          <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
+                            {[r.reviewNote, r.skippedPaymentIds?.length ? `${r.skippedPaymentIds.length} left out (on hold)` : ''].filter(Boolean).join(' · ')}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Pill text={r.status === 'REQUESTED' ? 'Waiting for approval' : r.status === 'APPROVED' ? 'Approved and sent' : 'Not approved'} tone={r.status === 'REQUESTED' ? 'amber' : r.status === 'APPROVED' ? 'protected' : 'alert'} />
+                    </View>
+                  ))}
+                </Card>
               </View>
             )}
-          </View>
 
-          {reqs.length > 0 && (
-            <View style={card}>
-              <Text style={[styles.h, { color: t.ink }]}>Payout requests</Text>
-              {reqs.map((r) => (
-                <Text key={r.id} style={{ color: t.inkSoft, marginBottom: 6 }}>
-                  {money(r.amountMinor)} · {r.status === 'REQUESTED' ? 'Waiting for approval' : r.status === 'APPROVED' ? 'Approved and sent' : 'Not approved'}
-                  {r.reviewNote ? ` · ${r.reviewNote}` : ''}
-                  {r.skippedPaymentIds?.length ? ` · ${r.skippedPaymentIds.length} left out (on hold)` : ''}
-                </Text>
-              ))}
-            </View>
-          )}
-
-          <View style={card}>
-            <Text style={[styles.h, { color: t.ink }]}>Sales</Text>
-            {sum.items.length === 0 ? <Text style={{ color: t.muted }}>Paid orders will appear here.</Text> : sum.items.map((i) => (
-              <Text key={i.paymentId} style={{ color: t.inkSoft, marginBottom: 6 }}>
-                {money(i.amountMinor)} · {i.bucket.replace(/_/g, ' ').toLowerCase()} · {new Date(i.at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
-              </Text>
-            ))}
+            <SectionHead title="Sales" />
+            <Card>
+              {sum.items.length === 0 ? (
+                <Text style={{ color: t.muted }}>Paid orders will appear here.</Text>
+              ) : (
+                sum.items.map((i, idx) => (
+                  <View key={i.paymentId} style={[styles.line, idx < sum.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: t.ink, fontWeight: '700' }}>{money(i.amountMinor)}</Text>
+                      <Text style={{ color: t.muted, fontSize: 13, textTransform: 'capitalize' }}>{i.bucket.replace(/_/g, ' ').toLowerCase()}</Text>
+                    </View>
+                    <Text style={{ color: t.muted }}>{new Date(i.at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</Text>
+                  </View>
+                ))
+              )}
+            </Card>
           </View>
-        </>
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, paddingTop: 8, paddingBottom: 48 },
-  title: { fontSize: 24, fontWeight: '600', marginBottom: 8 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
-  h: { fontSize: 17, fontWeight: '700', marginBottom: 8 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 10 },
-  btn: { borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
-  notice: { borderRadius: 10, padding: 14 },
+  flex: { flex: 1 },
+  page: { padding: 20, paddingTop: 8, paddingBottom: 40 },
+  title: { fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  lead: { borderRadius: 24, padding: 20, marginBottom: 14 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, minHeight: 56 },
 });
