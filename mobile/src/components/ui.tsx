@@ -256,7 +256,57 @@ export function StickyBar({ children }: { children: ReactNode }) {
   return <View style={[styles.sticky, { backgroundColor: t.surface, borderColor: t.line }, shadow.card]}>{children}</View>;
 }
 
+/** A settings-style row: title, optional line under it, chevron. Tap target is at least 60px tall. */
+export function ListRow({ title, sub, onPress, tone, last, right }: { title: string; sub?: string; onPress: () => void; tone?: 'alert'; last?: boolean; right?: string }) {
+  const t = useTokens();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={[styles.listRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}${sub ? `, ${sub}` : ''}`}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: tone === 'alert' ? t.alert : t.ink, fontWeight: '700', fontSize: 16 }}>{title}</Text>
+        {sub ? <Text style={{ color: t.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>{sub}</Text> : null}
+      </View>
+      {right ? <Text style={{ color: t.muted, fontWeight: '600' }}>{right}</Text> : null}
+      <Text style={{ color: t.muted, fontSize: 24, marginTop: -2 }}>›</Text>
+    </TouchableOpacity>
+  );
+}
+
+/** Round badge with initials (account, seller, product without a photo). */
+export function Avatar({ name, size = 52 }: { name: string; size?: number }) {
+  const t = useTokens();
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: size * 0.36 }}>{initials}</Text>
+    </View>
+  );
+}
+
+/** Friendly "nothing here yet" with an optional next step. */
+export function EmptyState({ title, body, actionTitle, onAction }: { title: string; body: string; actionTitle?: string; onAction?: () => void }) {
+  const t = useTokens();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 28, paddingHorizontal: 8 }}>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 46, height: 40, borderRadius: 10, backgroundColor: t.primary, overflow: 'hidden' }}>
+          <View style={{ height: 12, backgroundColor: t.primaryDark, opacity: 0.55 }} />
+        </View>
+      </View>
+      <Text style={{ color: t.ink, fontSize: 19, fontWeight: '800', marginTop: 18, textAlign: 'center' }}>{title}</Text>
+      <Text style={{ color: t.inkSoft, textAlign: 'center', lineHeight: 22, marginTop: 6, marginBottom: actionTitle ? 20 : 0 }}>{body}</Text>
+      {actionTitle && onAction ? <Button title={actionTitle} variant="soft" onPress={onAction} style={{ alignSelf: 'stretch' }} /> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingVertical: 12 },
   card: { borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 14 },
   badge: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, minHeight: 64, marginBottom: 10 },
