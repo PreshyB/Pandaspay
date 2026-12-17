@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loginWithPassword } from '../api/users';
 import { CodeStep } from '../components/CodeStep';
@@ -29,8 +29,8 @@ export default function SignInPage() {
   }
 
   const done = () => navigate('/get-started');
-  if (step === 'code') return <CodeStep email={email.trim()} onDone={done} />;
-  if (step === 'reset') return <CodeStep email={email.trim()} mode="reset" onDone={done} />;
+  if (step === 'code') return <AuthShell><CodeStep email={email.trim()} onDone={done} /></AuthShell>;
+  if (step === 'reset') return <AuthShell><CodeStep email={email.trim()} mode="reset" onDone={done} /></AuthShell>;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -48,8 +48,10 @@ export default function SignInPage() {
   }
 
   return (
+    <AuthShell>
     <form className="gs__form" onSubmit={submit}>
-      <h1>Sign in</h1>
+      <h1>Welcome back</h1>
+      <p className="muted authcard__sub">Sign in to follow your orders or run your shop.</p>
       <div className="field">
         <label htmlFor="si-email">Email</label>
         <input id="si-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
@@ -81,5 +83,31 @@ export default function SignInPage() {
         New here? <Link to="/get-started">Create an account</Link>
       </p>
     </form>
+    </AuthShell>
+  );
+}
+
+const TICK = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** Two-column sign-in layout: a short reassurance on the left, the form card on the right. */
+function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="authpage">
+      <div className="authpage__aside">
+        <p className="eyebrow">PayTight</p>
+        <h1>Pay safely. Sell with trust.</h1>
+        <p>Your payment is held by our licensed payment partner until your order is delivered, so buyers and sellers can deal with confidence.</p>
+        <ul className="authpage__points">
+          <li>{TICK}One account to buy, and to sell when you're ready.</li>
+          <li>{TICK}Your money is released only after delivery is confirmed.</li>
+          <li>{TICK}If something goes wrong, you can report a problem.</li>
+        </ul>
+      </div>
+      <div className="authcard">{children}</div>
+    </div>
   );
 }

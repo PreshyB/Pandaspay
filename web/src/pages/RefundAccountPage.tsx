@@ -51,20 +51,24 @@ export default function RefundAccountPage() {
   }
 
   return (
-    <div className="gs gs--narrow">
-      <p className="eyebrow">Your account</p>
-      <h1>Refund account</h1>
-      <p className="gs__lede">If a refund is ever approved, this is where we'd send it. Use a bank account in your own name.</p>
+    <div className="narrow">
+      <div className="page-head">
+        <p className="eyebrow">Your account</p>
+        <h1>Refund account</h1>
+        <p className="muted">If a refund is ever approved, this is where we'd send it. Use a bank account in your own name. It's optional, but it makes a refund faster.</p>
+      </div>
       {error && <p className="error">{error}</p>}
       {acct === undefined && !error && <p className="muted">Loading…</p>}
 
       {acct && !editing && (
-        <section className="panel">
-          <p>
-            <strong>{acct.accountName}</strong>
-            <br />
-            {acct.bankName} {acct.accountNumberMasked}
-          </p>
+        <section className="panel panel__body">
+          <div className="bank">
+            <span className="bank__mark" aria-hidden="true">{acct.bankName.charAt(0).toUpperCase()}</span>
+            <div>
+              <strong>{acct.accountName}</strong>
+              <span>{acct.bankName} · {acct.accountNumberMasked}</span>
+            </div>
+          </div>
           <p className={`notice ${acct.nameVerified ? 'notice--protected' : 'notice--amber'}`}>
             {acct.nameVerified
               ? 'Account name confirmed with the bank.'
@@ -77,7 +81,7 @@ export default function RefundAccountPage() {
       )}
 
       {acct === null && !editing && (
-        <div className="panel">
+        <div className="panel panel__body empty">
           <p className="muted">You haven't added one yet.</p>
           <button className="btn" onClick={() => setEditing(true)}>
             Add refund account
@@ -86,7 +90,7 @@ export default function RefundAccountPage() {
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save}>
+        <form className="panel panel__body" onSubmit={save}>
           <div className="field">
             <label htmlFor="ra-bank">Bank</label>
             <input id="ra-bank" value={bank} onChange={(e) => setBank(e.target.value)} required />

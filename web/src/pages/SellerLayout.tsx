@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useDevIdentity } from '../lib/useDevIdentity';
+import { isDisputed, needsAccept, needsShipping, useSellerOrders } from '../lib/useSellerOrders';
 
 const NAV: Array<{ to: string; label: string; end?: boolean; icon: string }> = [
   { to: '/seller', label: 'Overview', end: true, icon: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z' },
@@ -12,11 +13,13 @@ const NAV: Array<{ to: string; label: string; end?: boolean; icon: string }> = [
 /** The seller workspace: one side menu around every seller screen. Web only. */
 export default function SellerLayout() {
   const { user: seller, loading } = useDevIdentity('seller');
+  const { orders } = useSellerOrders(seller?.id);
+  const todo = (orders ?? []).filter((o) => isDisputed(o) || needsAccept(o) || needsShipping(o)).length;
 
   if (loading) return <p className="muted">Loading…</p>;
   if (!seller) {
     return (
-      <div className="card empty">
+      <div className="card empty empty--icon">
         <h1>Start selling first</h1>
         <p>Seller tools are part of your one PayTight account. Switch them on to open your dashboard.</p>
         <Link className="btn" to="/start-selling">
@@ -43,6 +46,7 @@ export default function SellerLayout() {
                 <path d={n.icon} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               {n.label}
+              {n.to === '/seller/orders' && todo > 0 && <small aria-label={`${todo} need action`}>{todo}</small>}
             </NavLink>
           ))}
         </nav>

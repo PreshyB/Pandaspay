@@ -12,6 +12,7 @@ import OrderStatusPage from './pages/OrderStatusPage';
 import PaymentPage from './pages/PaymentPage';
 import RefundAccountPage from './pages/RefundAccountPage';
 import SellerLayout from './pages/SellerLayout';
+import AdminLayout from './pages/AdminLayout';
 import SellerOverviewPage from './pages/SellerOverviewPage';
 import SellerOrdersPage from './pages/SellerOrdersPage';
 import SellerProductsPage from './pages/SellerProductsPage';
@@ -50,7 +51,7 @@ function ScrollToHash() {
 }
 
 export default function App() {
-  const { user } = useAccount();
+  const { user, isSeller, isAdmin } = useAccount();
   const { count } = useCart();
 
   return (
@@ -61,14 +62,22 @@ export default function App() {
           <BrandMark size={30} />
           <span className="brand__name">PayTight</span>
         </NavLink>
+        <nav className="topbar__nav" aria-label="Main">
+          {user && <NavLink className="topbar__link" to="/orders">My orders</NavLink>}
+          {isSeller && <NavLink className="topbar__link" to="/seller">Seller dashboard</NavLink>}
+          {user && !isSeller && <NavLink className="topbar__link" to="/start-selling">Sell on PayTight</NavLink>}
+          {isAdmin && <NavLink className="topbar__link" to="/admin">Admin</NavLink>}
+          {!user && <NavLink className="topbar__link" to="/start-selling">Sell on PayTight</NavLink>}
+          {!user && <NavLink className="topbar__link" to="/sign-in">Sign in</NavLink>}
+        </nav>
         <div className="topbar__actions">
           <Link className="cartlink" to="/cart" aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="9" cy="19" r="1.5" fill="currentColor" /><circle cx="17" cy="19" r="1.5" fill="currentColor" /></svg>
             {count > 0 && <span className="cartlink__n">{count}</span>}
           </Link>
           {user ? (
-            <Link className="btn btn--sm btn--secondary" to="/orders">
-              My orders
+            <Link className="avatar" to="/security" aria-label={`Account: ${user.fullName}`} title={user.fullName}>
+              {user.fullName.trim().charAt(0).toUpperCase()}
             </Link>
           ) : (
             <Link className="btn btn--sm" to="/get-started">
@@ -88,19 +97,21 @@ export default function App() {
           <Route path="/p/:slug" element={<ProductPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
-          <Route path="/admin" element={<AdminOverviewPage />} />
-          <Route path="/admin/sessions" element={<AdminSessionsPage />} />
           <Route path="/security" element={<SecurityPage />} />
-          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
-          <Route path="/admin/audit" element={<AdminAuditPage />} />
-          <Route path="/admin/sellers" element={<AdminSellersPage />} />
-          <Route path="/admin/disputes" element={<AdminDisputesPage />} />
-          <Route path="/admin/disputes/:disputeId" element={<AdminDisputePage />} />
           <Route path="/orders/:orderId" element={<OrderStatusPage />} />
           <Route path="/orders/:orderId/pay" element={<PaymentPage />} />
           <Route path="/refund-account" element={<RefundAccountPage />} />
-          <Route path="/admin/reconciliation" element={<AdminReconciliationPage />} />
-          <Route path="/admin/payouts" element={<AdminPayoutsPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminOverviewPage />} />
+            <Route path="sessions" element={<AdminSessionsPage />} />
+            <Route path="webhooks" element={<AdminWebhooksPage />} />
+            <Route path="audit" element={<AdminAuditPage />} />
+            <Route path="sellers" element={<AdminSellersPage />} />
+            <Route path="disputes" element={<AdminDisputesPage />} />
+            <Route path="disputes/:disputeId" element={<AdminDisputePage />} />
+            <Route path="reconciliation" element={<AdminReconciliationPage />} />
+            <Route path="payouts" element={<AdminPayoutsPage />} />
+          </Route>
           <Route path="/seller" element={<SellerLayout />}>
             <Route index element={<SellerOverviewPage />} />
             <Route path="orders" element={<SellerOrdersPage />} />

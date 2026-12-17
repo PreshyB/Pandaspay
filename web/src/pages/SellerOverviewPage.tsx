@@ -59,9 +59,14 @@ export default function SellerOverviewPage() {
           </h1>
           <p className="muted">Here is what needs you today and how your sales are doing.</p>
         </div>
-        <Link className="btn btn--outline" to="/seller/orders">
-          All orders
-        </Link>
+        <div className="page-head__actions">
+          <Link className="btn btn--outline" to="/seller/orders">
+            All orders
+          </Link>
+          <Link className="btn" to="/seller/new-product">
+            + List a product
+          </Link>
+        </div>
       </header>
 
       {error && <p className="error">{error}</p>}
@@ -70,7 +75,7 @@ export default function SellerOverviewPage() {
         <div className="kpi kpi--lead">
           <span className="kpi__l">Ready to withdraw</span>
           <strong className="kpi__v">{money(funds?.eligibleMinor)}</strong>
-          <Link className="link" to="/seller/funds">Request a payout</Link>
+          <Link className="btn btn--sm btn--on-dark" to="/seller/funds">Request a payout</Link>
         </div>
         <div className="kpi">
           <span className="kpi__l">Protected, awaiting delivery</span>
@@ -151,18 +156,33 @@ export default function SellerOverviewPage() {
             <Link className="btn" to="/seller/new-product">List a product</Link>
           </div>
         ) : (
-          <ul className="queue">
-            {list.slice(0, 5).map((o) => (
-              <li key={o.id} className="queue__row">
-                <div className="queue__main">
-                  <Link className="mono link" to={`/orders/${o.id}`}>{o.id.slice(0, 8)}</Link>
-                  <span className="muted">{new Date(o.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</span>
-                </div>
-                <StatusBadges orderStatus={o.status} paymentStatus={o.payment.protectionStatus} />
-                <strong>{formatMoney(o.totalMinor, o.currency)}</strong>
-              </li>
-            ))}
-          </ul>
+          <div className="dtable-wrap">
+            <table className="dtable">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Status</th>
+                  <th className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.slice(0, 5).map((o) => (
+                  <tr key={o.id}>
+                    <td data-label="Order">
+                      <Link className="dtable__id" to={`/orders/${o.id}`}>#{o.id.slice(0, 8)}</Link>
+                      <span className="dtable__sub">{new Date(o.createdAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    </td>
+                    <td data-label="Status">
+                      <StatusBadges orderStatus={o.status} paymentStatus={o.payment.protectionStatus} />
+                    </td>
+                    <td data-label="Total" className="num">
+                      <strong>{formatMoney(o.totalMinor, o.currency)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
