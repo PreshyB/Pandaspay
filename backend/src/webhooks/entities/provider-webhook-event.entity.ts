@@ -30,6 +30,13 @@ export class ProviderWebhookEvent {
   @Column({ type: 'timestamptz', nullable: true })
   processedAt?: Date;
 
+  /** How many times we tried to apply it, and the last error. A stuck event is visible to admins and can be replayed. */
+  @Column({ type: 'int', default: 0 })
+  attempts: number;
+
+  @Column({ type: 'text', nullable: true })
+  lastError?: string | null;
+
   @CreateDateColumn()
   receivedAt: Date;
 }

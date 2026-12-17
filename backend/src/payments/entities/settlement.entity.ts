@@ -54,6 +54,10 @@ export class Settlement {
   @Column({ nullable: true })
   dispositionGroupId?: string;
 
+  /** For refunds: where it was sent (masked), or that it goes back to the original payment method. */
+  @Column({ type: 'jsonb', nullable: true })
+  destinationSnapshot?: Record<string, unknown>;
+
   @Column({ nullable: true })
   providerInstructionRef?: string;
 
